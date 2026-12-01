@@ -582,12 +582,12 @@ final class GameScene {
         }
 
         // Exit Teleport Archway
-        let tp = w(engine.currentLevelDef.teleportPos.x, engine.currentLevelDef.teleportPos.y - 26)
+        let tp = w(engine.currentLevelDef.teleportPos.x, engine.currentLevelDef.teleportPos.y - (isMicro ? 28 : 36))
         if !isMicro {
             let glowK: Float = engine.spellCollected ? (0.65 + 0.25 * sinf(Float(time) * 5)) : 0.14
-            b.sprite("dot", x: tp.x, y: tp.y, w: 84, h: 96, color: glow(color(0.35, 0.92, 1.0), glowK))
+            b.sprite("dot", x: tp.x, y: tp.y, w: 96, h: 112, color: glow(color(0.35, 0.92, 1.0), glowK))
         }
-        b.sprite(isMicro ? "bbc_portal" : "portalVortex", x: tp.x, y: tp.y, w: 46, h: 56,
+        b.sprite(isMicro ? "bbc_portal" : "portalVortex", x: tp.x, y: tp.y, w: isMicro ? 48 : 60, h: isMicro ? 60 : 74,
                  color: isMicro ? RGBA(1, 1, 1, 1) : (engine.spellCollected ? RGBA(1, 1, 1, 1) : RGBA(0.55, 0.60, 0.72, 0.95)),
                  lit: lit, emissive: engine.spellCollected ? 0.55 : 0.08)
 
@@ -596,9 +596,9 @@ final class GameScene {
             let bob = isMicro ? Float(0) : sinf(Float(time) * 3.0) * 3.0
             let sp = w(engine.currentLevelDef.spellPos) + SIMD2(0, bob)
             if !isMicro {
-                b.sprite("flare", x: sp.x, y: sp.y, w: 54, h: 54, color: glow(color(0.38, 0.92, 1.0), 0.72))
+                b.sprite("flare", x: sp.x, y: sp.y, w: 60, h: 60, color: glow(color(0.38, 0.92, 1.0), 0.72))
             }
-            b.sprite(isMicro ? "bbc_spell" : "spellFragment", x: sp.x, y: sp.y, w: isMicro ? 26 : 30, h: isMicro ? 26 : 36,
+            b.sprite(isMicro ? "bbc_spell" : "spellFragment", x: sp.x, y: sp.y, w: isMicro ? 28 : 36, h: isMicro ? 28 : 44,
                      lit: lit, emissive: 0.85, specular: 0.95)
         }
 
@@ -609,12 +609,12 @@ final class GameScene {
 
         // Carryable Inventory Items on Ground
         for item in engine.items where item.visible && !item.collected {
-            let wp = w(item.pos.x, item.pos.y - 14)
+            let wp = w(item.pos.x, item.pos.y - (isMicro ? 14 : 17))
             if !isMicro {
-                b.sprite("dot", x: wp.x, y: wp.y, w: 38, h: 38, color: glow(color(0.95, 0.84, 0.48), 0.18))
+                b.sprite("dot", x: wp.x, y: wp.y, w: 42, h: 42, color: glow(color(0.95, 0.84, 0.48), 0.18))
             }
             let spr = isMicro ? bbcSpriteKey(for: item.kind) : item.kind.rawValue
-            let sz: Float = isMicro ? 28 : 28
+            let sz: Float = isMicro ? 28 : 34
             b.sprite(spr, x: wp.x, y: wp.y, w: sz, h: sz, lit: lit, specular: 0.55)
         }
 
@@ -659,76 +659,76 @@ final class GameScene {
         switch prop.kind {
         case .balloonChair:
             if prop.state == 0 {
-                b.sprite(isMicro ? "bbc_balloonChair" : "balloonChair", x: wp.x, y: wp.y, w: isMicro ? 38 : 38, h: isMicro ? 56 : 48, lit: lit)
+                b.sprite(isMicro ? "bbc_balloonChair" : "balloonChair", x: wp.x, y: wp.y - (isMicro ? 0 : 8), w: isMicro ? 40 : 52, h: isMicro ? 58 : 66, lit: lit)
             }
         case .babyObstacle:
             if prop.state == 0 {
-                b.sprite(isMicro ? "bbc_babyObstacle" : "babyObstacle", x: wp.x, y: wp.y, w: isMicro ? 38 : 34, h: isMicro ? 44 : 38, lit: lit)
+                b.sprite(isMicro ? "bbc_babyObstacle" : "babyObstacle", x: wp.x, y: wp.y - (isMicro ? 0 : 4), w: isMicro ? 40 : 48, h: isMicro ? 46 : 52, lit: lit)
             }
         case .waterBucket:
-            b.sprite(isMicro ? "bbc_waterBucket" : "waterBucket", x: wp.x, y: wp.y, w: isMicro ? 36 : 32, h: isMicro ? 42 : 34, lit: lit)
+            b.sprite(isMicro ? "bbc_waterBucket" : "waterBucket", x: wp.x, y: wp.y, w: isMicro ? 38 : 42, h: isMicro ? 44 : 44, lit: lit)
         case .poisonDrip:
-            b.sprite(isMicro ? "bbc_poisonDrip" : "poisonDrip", x: wp.x, y: wp.y, w: isMicro ? 28 : 32, h: isMicro ? 24 : 36, lit: lit, emissive: 0.35)
+            b.sprite(isMicro ? "bbc_poisonDrip" : "poisonDrip", x: wp.x, y: wp.y, w: isMicro ? 30 : 42, h: isMicro ? 26 : 46, lit: lit, emissive: 0.35)
         case .vinePlant:
             let spr = isMicro ? (prop.state >= 2 ? "bbc_vineGrown" : "bbc_vineSmall") : (prop.state >= 2 ? "vineGrown" : "vineSmall")
-            b.sprite(spr, x: wp.x, y: wp.y, w: 34, h: prop.state >= 2 ? 54 : 40, lit: lit)
+            b.sprite(spr, x: wp.x, y: wp.y, w: 42, h: prop.state >= 2 ? 68 : 48, lit: lit)
         case .dogWhippet:
             if prop.state < 3 {
                 // whippet image & bbc_whippet both naturally face LEFT
-                let dirW: Float = prop.facing == .left ? (isMicro ? 54 : 48) : (isMicro ? -54 : -48)
-                b.sprite(isMicro ? "bbc_whippet" : "whippetGuard", x: wp.x, y: wp.y, w: dirW, h: isMicro ? 40 : 40, lit: lit)
+                let dirW: Float = prop.facing == .left ? (isMicro ? 64 : 78) : (isMicro ? -64 : -78)
+                b.sprite(isMicro ? "bbc_whippet" : "whippetGuard", x: wp.x, y: wp.y + (isMicro ? 0 : 4), w: dirW, h: isMicro ? 46 : 54, lit: lit)
             }
         case .dogBowl:
-            b.sprite(isMicro ? "bbc_dogBowl" : "dogBowl", x: wp.x, y: wp.y, w: 30, h: 18, lit: lit)
+            b.sprite(isMicro ? "bbc_dogBowl" : "dogBowl", x: wp.x, y: wp.y, w: 38, h: 24, lit: lit)
         case .signSpeak:
-            b.sprite(isMicro ? "bbc_signSpeak" : "signSpeak", x: wp.x, y: wp.y, w: isMicro ? 46 : 42, h: isMicro ? 36 : 44, lit: lit)
+            b.sprite(isMicro ? "bbc_signSpeak" : "signSpeak", x: wp.x, y: wp.y, w: isMicro ? 48 : 54, h: isMicro ? 38 : 58, lit: lit)
         case .signGnu:
             if prop.state == 0 {
-                b.sprite(isMicro ? "bbc_signGnu" : "signGnu", x: wp.x, y: wp.y, w: isMicro ? 56 : 48, h: isMicro ? 52 : 38, lit: lit)
+                b.sprite(isMicro ? "bbc_signGnu" : "signGnu", x: wp.x, y: wp.y, w: isMicro ? 58 : 62, h: isMicro ? 54 : 50, lit: lit)
             }
         case .tntBarrel:
             if prop.state == 0 {
-                b.sprite(isMicro ? "bbc_tntBarrel" : "tntBarrel", x: wp.x, y: wp.y, w: isMicro ? 40 : 34, h: isMicro ? 44 : 38, lit: lit)
+                b.sprite(isMicro ? "bbc_tntBarrel" : "tntBarrel", x: wp.x, y: wp.y - (isMicro ? 0 : 4), w: isMicro ? 42 : 44, h: isMicro ? 46 : 50, lit: lit)
             }
         case .powderPile:
             if prop.state >= 1 {
-                b.sprite(isMicro ? "bbc_powderPile" : "powderPile", x: wp.x, y: wp.y, w: 34, h: 20, lit: lit)
+                b.sprite(isMicro ? "bbc_powderPile" : "powderPile", x: wp.x, y: wp.y, w: 42, h: 26, lit: lit)
             }
         case .brazier:
-            b.sprite(isMicro ? "bbc_brazier" : "brazier", x: wp.x, y: wp.y, w: 30, h: 36, lit: lit, emissive: 0.75)
+            b.sprite(isMicro ? "bbc_brazier" : "brazier", x: wp.x, y: wp.y, w: isMicro ? 32 : 42, h: isMicro ? 38 : 50, lit: lit, emissive: 0.75)
         case .bellMounted:
-            b.sprite(isMicro ? "bbc_bellMounted" : "bellMounted", x: wp.x, y: wp.y, w: 36, h: 40, lit: lit, specular: 0.8)
+            b.sprite(isMicro ? "bbc_bellMounted" : "bellMounted", x: wp.x, y: wp.y, w: 46, h: 52, lit: lit, specular: 0.8)
         case .magnetBlock:
-            b.sprite(isMicro ? "bbc_magnetBlock" : "magnetBlock", x: wp.x, y: wp.y, w: 30, h: 24, lit: lit)
+            b.sprite(isMicro ? "bbc_magnetBlock" : "magnetBlock", x: wp.x, y: wp.y, w: isMicro ? 32 : 42, h: isMicro ? 26 : 42, lit: lit)
         case .hookSlot:
             b.sprite(isMicro ? (prop.state >= 1 ? "bbc_hookRing" : "bbc_hookEmpty") : (prop.state >= 1 ? "hookRing" : "hookEmpty"),
-                     x: wp.x, y: wp.y, w: isMicro ? 24 : 28, h: isMicro ? 32 : 34, lit: lit)
+                     x: wp.x, y: wp.y, w: isMicro ? 26 : 36, h: isMicro ? 34 : 44, lit: lit)
         case .appleTree:
-            b.sprite(isMicro ? "bbc_appleTree" : "appleTree", x: wp.x, y: wp.y, w: 56, h: 72, lit: lit)
+            b.sprite(isMicro ? "bbc_appleTree" : "appleTree", x: wp.x, y: wp.y - (isMicro ? 0 : 12), w: isMicro ? 64 : 84, h: isMicro ? 82 : 108, lit: lit)
         case .hamsterRunner:
             if prop.state == 0 {
-                b.sprite(isMicro ? "bbc_hamsterRunner" : "hamsterRunner", x: wp.x, y: wp.y, w: (isMicro ? 34 : 30) * flip, h: isMicro ? 26 : 24, lit: lit)
+                b.sprite(isMicro ? "bbc_hamsterRunner" : "hamsterRunner", x: wp.x, y: wp.y, w: (isMicro ? 36 : 42) * flip, h: isMicro ? 28 : 34, lit: lit)
             }
         case .hangingWeight:
             if prop.state != 3 {
-                b.sprite(isMicro ? "bbc_hangingWeight" : "hangingWeight", x: wp.x, y: wp.y, w: isMicro ? 42 : 32, h: isMicro ? 40 : 36, lit: lit, specular: 0.65)
+                b.sprite(isMicro ? "bbc_hangingWeight" : "hangingWeight", x: wp.x, y: wp.y, w: isMicro ? 44 : 42, h: isMicro ? 42 : 48, lit: lit, specular: 0.65)
             }
         case .tulipPlot:
             b.sprite(isMicro ? (prop.state >= 2 ? "bbc_vineGrown" : "bbc_tulipPlot") : (prop.state >= 2 ? "tulipGiant" : "tulipPlot"),
-                     x: wp.x, y: prop.state >= 2 ? wp.y + 18 : wp.y,
-                     w: 36, h: prop.state >= 2 ? 52 : 22, lit: lit)
+                     x: wp.x, y: prop.state >= 2 ? wp.y + 22 : wp.y,
+                     w: 46, h: prop.state >= 2 ? 68 : 28, lit: lit)
         case .baboonKeeper:
-            b.sprite(isMicro ? "bbc_baboon" : "baboonPull", x: wp.x, y: wp.y, w: 46, h: 46, lit: lit)
+            b.sprite(isMicro ? "bbc_baboon" : "baboonPull", x: wp.x, y: wp.y - (isMicro ? 0 : 4), w: isMicro ? 52 : 66, h: isMicro ? 52 : 64, lit: lit)
         case .seesawCatapult:
-            b.sprite(isMicro ? "bbc_seesawCatapult" : "seesawCatapult", x: wp.x, y: wp.y, w: 80, h: 28, lit: lit)
+            b.sprite(isMicro ? "bbc_seesawCatapult" : "seesawCatapult", x: wp.x, y: wp.y, w: 96, h: 34, lit: lit)
         case .eggRelic:
             if prop.state == 0 {
-                b.sprite(isMicro ? "bbc_eggRelic" : "eggRelic", x: wp.x, y: wp.y, w: isMicro ? 22 : 28, h: isMicro ? 28 : 34, lit: lit, emissive: 0.45, specular: 0.85)
+                b.sprite(isMicro ? "bbc_eggRelic" : "eggRelic", x: wp.x, y: wp.y, w: isMicro ? 26 : 36, h: isMicro ? 32 : 44, lit: lit, emissive: 0.45, specular: 0.85)
             }
         case .fuseSocket:
-            b.sprite(isMicro ? "bbc_fuseSocket" : (prop.state >= 1 ? "bowlPowder" : "fuseSocket"), x: wp.x, y: wp.y, w: 34, h: 24, lit: lit)
+            b.sprite(isMicro ? "bbc_fuseSocket" : (prop.state >= 1 ? "bowlPowder" : "fuseSocket"), x: wp.x, y: wp.y, w: 42, h: 30, lit: lit)
         case .clockMechanism:
-            b.sprite(isMicro ? "bbc_clockMechanism" : "clockMechanism", x: wp.x, y: wp.y, w: isMicro ? 52 : 34, h: isMicro ? 54 : 38, lit: lit, specular: 0.75)
+            b.sprite(isMicro ? "bbc_clockMechanism" : "clockMechanism", x: wp.x, y: wp.y - (isMicro ? 0 : 6), w: isMicro ? 56 : 48, h: isMicro ? 58 : 54, lit: lit, specular: 0.75)
         }
     }
 
@@ -743,8 +743,9 @@ final class GameScene {
         let spr: String
         switch p.form {
         case .wizard:
-            drawW = (isMicro ? 38 : 36) * facingSign
-            drawH = isMicro ? 56 : 54
+            // Preserve true natural 96:176 hero ratio & ~14.5% BBC playfield height ratio
+            drawW = (isMicro ? 44 : 46) * facingSign
+            drawH = isMicro ? 64 : 84
             if isMicro {
                 if p.castTimer > 0 {
                     spr = "bbc_wizard_cast"
@@ -766,8 +767,8 @@ final class GameScene {
             }
 
         case .cat:
-            drawW = (isMicro ? 52 : 42) * facingSign
-            drawH = isMicro ? 38 : 32
+            drawW = (isMicro ? 56 : 68) * facingSign
+            drawH = isMicro ? 40 : 40
             if isMicro {
                 if !p.onGround {
                     spr = "bbc_cat_leap"
@@ -787,8 +788,8 @@ final class GameScene {
             }
 
         case .monkey:
-            drawW = (isMicro ? 40 : 38) * facingSign
-            drawH = isMicro ? 44 : 42
+            drawW = (isMicro ? 44 : 60) * facingSign
+            drawH = isMicro ? 48 : 50
             if isMicro {
                 if p.onRopeId != nil {
                     let f = Int(p.climbCycle) % 2
@@ -810,8 +811,8 @@ final class GameScene {
             }
 
         case .duck:
-            drawW = 42 * facingSign
-            drawH = isMicro ? 40 : 36
+            drawW = (isMicro ? 46 : 64) * facingSign
+            drawH = isMicro ? 44 : 54
             if isMicro {
                 let f = p.flapTimer > 0 ? 1 : (Int(time * 7) % 2)
                 spr = "bbc_duck_fly\(f)"
@@ -827,8 +828,8 @@ final class GameScene {
 
         // Render held item slightly beside Wizard hand
         if p.form == .wizard, let held = p.carrying {
-            let hp = w(p.pos.x + Double(p.facing.rawValue) * 14, p.pos.y - 26)
-            b.sprite(isMicro ? bbcSpriteKey(for: held) : held.rawValue, x: hp.x, y: hp.y, w: 20, h: 20, lit: lit)
+            let hp = w(p.pos.x + Double(p.facing.rawValue) * 18, p.pos.y - 34)
+            b.sprite(isMicro ? bbcSpriteKey(for: held) : held.rawValue, x: hp.x, y: hp.y, w: 22, h: 22, lit: lit)
         }
     }
 

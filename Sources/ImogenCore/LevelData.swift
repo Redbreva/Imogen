@@ -258,7 +258,7 @@ public enum LevelData {
             allowedForms: [.wizard, .cat, .monkey],
             platforms: walls(prefix: "L7", style: .stone) + [
                 PlatformTile(id: "L7_belfry",  rect: Rect(x: 16,  y: 176, width: 256, height: 22), style: .timber),
-                PlatformTile(id: "L7_mid",     rect: Rect(x: 180, y: 318, width: 176, height: 22), style: .stone),
+                PlatformTile(id: "L7_mid",     rect: Rect(x: 176, y: 318, width: 158, height: 22), style: .stone),
                 PlatformTile(id: "L7_bellPed", rect: Rect(x: 344, y: 380, width: 120, height: 22), style: .timber),
                 PlatformTile(id: "L7_door",    rect: Rect(x: 500, y: 392, width: 24,  height: 88), style: .doorIron)
             ],
@@ -571,15 +571,15 @@ public enum LevelData {
             teleportPos: Vec2(582, 480),
             allowedForms: [.wizard, .cat, .monkey, .duck],
             platforms: walls(prefix: "L16", style: .brick) + [
-                PlatformTile(id: "L16_lowM",    rect: Rect(x: 204, y: 396, width: 150, height: 22), style: .timber),
+                PlatformTile(id: "L16_lowM",    rect: Rect(x: 204, y: 388, width: 150, height: 22), style: .timber),
                 PlatformTile(id: "L16_midW",    rect: Rect(x: 16,  y: 232, width: 160, height: 22), style: .stone),
                 PlatformTile(id: "L16_topE",    rect: Rect(x: 420, y: 176, width: 204, height: 24), style: .stone),
-                PlatformTile(id: "L16_gate1",   rect: Rect(x: 344, y: 276, width: 22,  height: 120), style: .timedGate, cyclePeriod: 3.4, cycleOffset: 0.0),
+                PlatformTile(id: "L16_gate1",   rect: Rect(x: 344, y: 276, width: 22,  height: 112), style: .timedGate, cyclePeriod: 3.4, cycleOffset: 0.0),
                 PlatformTile(id: "L16_gate2",   rect: Rect(x: 492, y: 392, width: 22,  height: 88),  style: .timedGate, cyclePeriod: 3.4, cycleOffset: 0.8)
             ],
             ropes: [
                 RopeDef(id: "L16_ropeW", x: 146, topY: 176, bottomY: 472),
-                RopeDef(id: "L16_ropeM", x: 392, topY: 176, bottomY: 396)
+                RopeDef(id: "L16_ropeM", x: 392, topY: 176, bottomY: 388)
             ],
             items: [
                 ItemInstance(id: "L16_watch", kind: .pocketWatch, pos: Vec2(78, 232))

@@ -71,10 +71,10 @@ public enum ImogenForm: String, CaseIterable, Codable, Sendable {
     /// Bounding hitbox width & height in 640x512 world units.
     public var hitSize: Vec2 {
         switch self {
-        case .wizard: return Vec2(24, 48)
-        case .cat: return Vec2(28, 22)
-        case .monkey: return Vec2(24, 34)
-        case .duck: return Vec2(28, 24)
+        case .wizard: return Vec2(26, 56)
+        case .cat: return Vec2(32, 26)
+        case .monkey: return Vec2(26, 42)
+        case .duck: return Vec2(32, 30)
         }
     }
 

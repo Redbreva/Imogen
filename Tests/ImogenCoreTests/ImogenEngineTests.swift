@@ -46,6 +46,8 @@ final class ImogenEngineTests: XCTestCase {
         XCTAssertEqual(engine.player.form, .cat)
         XCTAssertEqual(engine.changesRemaining, 149)
 
+        // Walk slightly right out from beneath leftLow so Cat leap isn't headroom-capped
+        for _ in 0..<45 { engine.update(dt: 1.0 / 60.0, input: InputState(right: true)) }
         // Cat jumps significantly higher than Wizard
         engine.update(dt: 1.0 / 60.0, input: InputState(jumpPressed: true, jumpHeld: true))
         var catPeakY = engine.player.pos.y
@@ -53,8 +55,8 @@ final class ImogenEngineTests: XCTestCase {
             engine.update(dt: 1.0 / 60.0, input: InputState(jumpHeld: true))
             catPeakY = min(catPeakY, engine.player.pos.y)
         }
-        XCTAssertLessThan(480.0 - catPeakY, 115.0)
-        XCTAssertGreaterThanOrEqual(480.0 - catPeakY, 80.0)
+        XCTAssertLessThan(480.0 - catPeakY, 125.0)
+        XCTAssertGreaterThanOrEqual(480.0 - catPeakY, 85.0)
 
         // Monkey climbs rope vertically
         engine.jumpToLevel(1, playingImmediately: true)
@@ -131,5 +133,29 @@ final class ImogenEngineTests: XCTestCase {
         while engine.player.pos.x < 276 { engine.update(dt: 1.0 / 60.0, input: InputState(right: true)) }
         engine.update(dt: 1.0 / 60.0, input: InputState(usePressed: true))
         XCTAssertGreaterThan(engine.clockFreezeTimer, 5.0)
+    }
+
+    func testAll16LevelsWizardVerticalClearanceAndWalkUnderneath() {
+        let wizardH = ImogenForm.wizard.hitSize.y
+        for def in LevelData.allLevels {
+            let horiz = def.platforms.filter {
+                $0.rect.width >= $0.rect.height && !$0.id.hasSuffix("_floor") && !$0.id.hasSuffix("_ceiling")
+            } + [PlatformTile(id: "floor", rect: Rect(x: 0, y: 480, width: 640, height: 32))]
+
+            for i in 0..<horiz.count {
+                for j in (i + 1)..<horiz.count {
+                    let a = horiz[i].rect, b = horiz[j].rect
+                    let upper = a.minY < b.minY ? a : b
+                    let lower = a.minY < b.minY ? b : a
+                    if upper.minX < lower.maxX && upper.maxX > lower.minX {
+                        let gap = lower.minY - upper.maxY
+                        XCTAssertGreaterThanOrEqual(
+                            gap, wizardH,
+                            "Level \(def.number) tight vertical gap (\(gap)) < Wizard height (\(wizardH))"
+                        )
+                    }
+                }
+            }
+        }
     }
 }

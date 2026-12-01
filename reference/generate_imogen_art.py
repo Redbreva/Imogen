@@ -130,13 +130,13 @@ def crop_cat_ground_line(im: Image.Image) -> Image.Image:
     return Image.fromarray(arr, mode="RGBA")
 
 
-def fit_hero(im: Image.Image, target_sz: tuple[int, int], pad_bottom: int = 4) -> Image.Image:
+def fit_hero(im: Image.Image, target_sz: tuple[int, int], pad_bottom: int = 2) -> Image.Image:
     arr = np.array(im)
     ys, xs = np.where(arr[..., 3] > 20)
     x0, y0, x1, y1 = int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
     crop = im.crop((x0, y0, x1, y1))
     W, H = target_sz
-    sc = min((W - 12) / crop.width, (H - pad_bottom - 6) / crop.height)
+    sc = min((W - 4) / crop.width, (H - pad_bottom - 2) / crop.height)
     nw, nh = max(1, int(round(crop.width * sc))), max(1, int(round(crop.height * sc)))
     res = crop.resize((nw, nh), Image.Resampling.LANCZOS)
     canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -639,13 +639,13 @@ def main() -> None:
     hires_normal: dict[str, Image.Image] = {}
     bbc_sprites: dict[str, Image.Image] = {}
 
-    # 1. Process 6 generated realistic dark-fantasy character concepts -> animated keyframes
-    raw_wizard = fit_hero(clean_cutout(Image.open(CUT_DIR / "wizard.png"), SRC_DIR / "wizard.jpg"), (120, 176), pad_bottom=4)
-    raw_cat = fit_hero(crop_cat_ground_line(clean_cutout(Image.open(CUT_DIR / "cat.png"), SRC_DIR / "cat.jpg")), (132, 100), pad_bottom=4)
-    raw_monkey = fit_hero(clean_cutout(Image.open(CUT_DIR / "monkey.png"), SRC_DIR / "monkey.jpg"), (124, 136), pad_bottom=4)
-    raw_duck = fit_hero(clean_cutout(Image.open(CUT_DIR / "duck.png"), SRC_DIR / "duck.jpg"), (136, 118), pad_bottom=4)
-    raw_whippet = fit_hero(clean_cutout(Image.open(CUT_DIR / "whippet.png"), SRC_DIR / "whippet.jpg"), (144, 116), pad_bottom=4)
-    raw_baboon = fit_hero(clean_cutout(Image.open(CUT_DIR / "baboon.png"), SRC_DIR / "baboon.jpg"), (132, 132), pad_bottom=4)
+    # 1. Process 6 generated realistic dark-fantasy character concepts -> natural aspect keyframes
+    raw_wizard = fit_hero(clean_cutout(Image.open(CUT_DIR / "wizard.png"), SRC_DIR / "wizard.jpg"), (96, 176), pad_bottom=2)
+    raw_cat = fit_hero(crop_cat_ground_line(clean_cutout(Image.open(CUT_DIR / "cat.png"), SRC_DIR / "cat.jpg")), (164, 96), pad_bottom=2)
+    raw_monkey = fit_hero(clean_cutout(Image.open(CUT_DIR / "monkey.png"), SRC_DIR / "monkey.jpg"), (140, 118), pad_bottom=2)
+    raw_duck = fit_hero(clean_cutout(Image.open(CUT_DIR / "duck.png"), SRC_DIR / "duck.jpg"), (140, 118), pad_bottom=2)
+    raw_whippet = fit_hero(clean_cutout(Image.open(CUT_DIR / "whippet.png"), SRC_DIR / "whippet.jpg"), (156, 112), pad_bottom=2)
+    raw_baboon = fit_hero(clean_cutout(Image.open(CUT_DIR / "baboon.png"), SRC_DIR / "baboon.jpg"), (136, 126), pad_bottom=2)
 
     hero_frames: dict[str, Image.Image] = {
         "wizardIdle": raw_wizard,
