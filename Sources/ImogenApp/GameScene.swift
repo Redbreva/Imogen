@@ -26,6 +26,12 @@ final class GameScene {
     private var atlas: Atlas { renderer.atlas }
     private var effects = Effects()
     private var isPaused: Bool = false
+    private(set) var showInstructions: Bool = false
+    private var instructionsPage: Int = 0
+    private var instrPrevRect: CGRect = .zero
+    private var instrNextRect: CGRect = .zero
+    private var instrCloseRect: CGRect = .zero
+    private var instrPanelRect: CGRect = .zero
     private var menuIndex: Int = 0
     private var menuRects: [CGRect] = []
     private var lastMouse: CGPoint?
@@ -96,6 +102,7 @@ final class GameScene {
         let shuf = shuffled ?? startShuffled
         effects.reset()
         isPaused = false
+        showInstructions = false
         showHint = false
         menuIndex = 0
         audio.setMusicEnabled(true)
@@ -105,8 +112,19 @@ final class GameScene {
     func selectLevel(_ number: Int) {
         effects.reset()
         isPaused = false
+        showInstructions = false
         showHint = false
         engine.jumpToLevel(number)
+    }
+
+    func openInstructions(page: Int = 0) {
+        instructionsPage = max(0, min(InstructionsBook.pages.count - 1, page))
+        showInstructions = true
+        if isPlayingPhase { isPaused = true }
+    }
+
+    func closeInstructions() {
+        showInstructions = false
     }
 
     func cycleDisplayMode() {
@@ -165,6 +183,11 @@ final class GameScene {
 
     func debugPause() { isPaused = true; menuIndex = 0 }
     func debugUnpause() { isPaused = false }
+    func debugShowInstructions(page: Int = 0) {
+        instructionsPage = max(0, min(InstructionsBook.pages.count - 1, page))
+        showInstructions = true
+    }
+    func debugHideInstructions() { showInstructions = false }
     func debugClearEffects() { effects.reset() }
 
     // MARK: - Frame Update
@@ -184,7 +207,9 @@ final class GameScene {
             if showHint { engine.setHintStatus() }
         }
 
-        if isTitle {
+        if showInstructions {
+            updateInstructions(dt: clamped)
+        } else if isTitle {
             updateTitle(dt: clamped)
         } else if isPaused {
             updatePaused(dt: clamped)
@@ -220,6 +245,7 @@ final class GameScene {
         [
             "BEGIN QUEST (ORDER)",
             "SHUFFLED QUEST",
+            "INSTRUCTIONS",
             "DISPLAY   \(displayMode.title)",
             "SOUND   \(muted ? "OFF" : "ON")",
             "QUIT"
@@ -230,6 +256,7 @@ final class GameScene {
         [
             "RESUME",
             "RESTART ROOM (R)",
+            "INSTRUCTIONS",
             "DISPLAY   \(displayMode.title)",
             "SOUND   \(muted ? "OFF" : "ON")",
             "QUIT TO DESKTOP"
@@ -238,6 +265,16 @@ final class GameScene {
 
     private func updateTitle(dt: Double) {
         hoverMenu()
+        if input.wasPressed(InputManager.K.i) {
+            audio.menuSelect()
+            openInstructions(page: 0)
+            return
+        }
+        if input.wasPressed(InputManager.K.p) {
+            audio.menuSelect()
+            openInstructions(page: InstructionsBook.passwordsPageIndex)
+            return
+        }
         let m = input.menu(dt: dt)
         let items = titleItems()
         if m.up { menuIndex = (menuIndex + items.count - 1) % items.count; audio.menuMove() }
@@ -247,8 +284,9 @@ final class GameScene {
             switch menuIndex {
             case 0: startGame(shuffled: false)
             case 1: startGame(shuffled: true)
-            case 2: cycleDisplayMode()
-            case 3: toggleMute()
+            case 2: openInstructions(page: 0)
+            case 3: cycleDisplayMode()
+            case 4: toggleMute()
             default: host?.quitApp()
             }
         }
@@ -269,9 +307,52 @@ final class GameScene {
             switch menuIndex {
             case 0: isPaused = false
             case 1: isPaused = false; engine.restartCurrentLevel()
-            case 2: cycleDisplayMode()
-            case 3: toggleMute()
+            case 2: openInstructions(page: 0)
+            case 3: cycleDisplayMode()
+            case 4: toggleMute()
             default: host?.quitApp()
+            }
+        }
+    }
+
+    private func updateInstructions(dt: Double) {
+        let count = InstructionsBook.pages.count
+        let m = input.menu(dt: dt)
+        if m.back || input.consumeControllerPauseEdge() {
+            audio.menuSelect()
+            closeInstructions()
+            return
+        }
+        if input.wasPressed(InputManager.K.p) {
+            instructionsPage = InstructionsBook.passwordsPageIndex
+            audio.menuMove()
+            return
+        }
+        if m.left {
+            instructionsPage = (instructionsPage + count - 1) % count
+            audio.menuMove()
+            return
+        }
+        if m.right {
+            instructionsPage = (instructionsPage + 1) % count
+            audio.menuMove()
+            return
+        }
+        if m.confirm {
+            if input.lastDevice == .mouse, let pt = input.mousePoint {
+                if instrCloseRect.contains(pt) || !instrPanelRect.contains(pt) {
+                    audio.menuSelect()
+                    closeInstructions()
+                } else if instrPrevRect.contains(pt) {
+                    instructionsPage = (instructionsPage + count - 1) % count
+                    audio.menuMove()
+                } else {
+                    instructionsPage = (instructionsPage + 1) % count
+                    audio.menuMove()
+                }
+            } else {
+                instructionsPage = (instructionsPage + 1) % count
+                audio.menuMove()
             }
         }
     }
@@ -385,12 +466,16 @@ final class GameScene {
             drawVictory(into: &hud, W: W, H: H)
         } else {
             drawHUD(into: &hud, W: W, H: H)
-            if isPaused {
+            if isPaused && !showInstructions {
                 drawMenuPanel(title: "PAUSED", items: pauseItems(), into: &hud, W: W, H: H)
             }
         }
 
-        if input.lastDevice == .mouse, let m = input.mousePoint, isTitle || isPaused {
+        if showInstructions {
+            drawInstructions(into: &hud, W: W, H: H)
+        }
+
+        if input.lastDevice == .mouse, let m = input.mousePoint, isTitle || isPaused || showInstructions {
             hud.sprite("reticle", x: Float(m.x), y: Float(m.y), w: 22, h: 22, color: glow(color(0.45, 0.96, 1.0), 0.9))
         }
 
@@ -1111,19 +1196,19 @@ final class GameScene {
     private func drawMenuPanel(title: String, items: [String], into h: inout SpriteBatch, W: Float, H: Float) {
         let s = max(0.55, min(1.4, min(W / 1440, H / 900)))
         h.rect(x: 0, y: 0, w: W, h: H, color: RGBA(0, 0, 0, 0.68))
-        h.rect(x: W * 0.5 - 260 * s, y: H * 0.5 - 190 * s, w: 520 * s, h: 380 * s, color: RGBA(0.02, 0.03, 0.07, 0.92))
-        h.glowText(title, x: W * 0.5, y: H * 0.66, size: 46 * s, style: .display, color: color(0.95, 0.84, 0.52), glowStrength: 0.5, tracking: 8 * s)
-        drawMenuItems(items, into: &h, W: W, topY: H * 0.54, s: s)
+        h.rect(x: W * 0.5 - 260 * s, y: H * 0.5 - 210 * s, w: 520 * s, h: 420 * s, color: RGBA(0.02, 0.03, 0.07, 0.92))
+        h.glowText(title, x: W * 0.5, y: H * 0.68, size: 46 * s, style: .display, color: color(0.95, 0.84, 0.52), glowStrength: 0.5, tracking: 8 * s)
+        drawMenuItems(items, into: &h, W: W, topY: H * 0.56, s: s)
     }
 
-    private func drawMenuItems(_ items: [String], into h: inout SpriteBatch, W: Float, topY: Float, s: Float) {
+    private func drawMenuItems(_ items: [String], into h: inout SpriteBatch, W: Float, topY: Float, s: Float, rowSpacing: Float = 44) {
         menuRects = []
         for (i, item) in items.enumerated() {
-            let y = topY - Float(i) * 44 * s
+            let y = topY - Float(i) * rowSpacing * s
             let sel = i == menuIndex
             let tw = h.textWidth(item, size: 20 * s, style: .display, tracking: 2 * s)
             menuRects.append(CGRect(x: CGFloat(W * 0.5 - tw * 0.5 - 30 * s), y: CGFloat(y - 12 * s),
-                                    width: CGFloat(tw + 60 * s), height: CGFloat(36 * s)))
+                                    width: CGFloat(tw + 60 * s), height: CGFloat(34 * s)))
             if sel {
                 h.segment("vignetteBar", from: SIMD2(W * 0.5 - tw * 0.5 - 64 * s, y + 8 * s),
                           to: SIMD2(W * 0.5 + tw * 0.5 + 64 * s, y + 8 * s),
@@ -1141,22 +1226,156 @@ final class GameScene {
         h.rect(x: Float(a.minX), y: Float(a.minY), w: Float(a.width), h: Float(a.height), color: RGBA(0, 0, 0, 0.48))
 
         let logoW = min(Float(a.width) * 0.88, 680 * s), logoH = logoW * 240 / 1024
-        h.sprite("logo", x: Float(a.midX), y: Float(a.maxY) - 96 * s, w: logoW, h: logoH)
-        h.text("1986 BBC MICRO CLASSIC — REIMAGINED FOR MACOS", x: Float(a.midX), y: Float(a.maxY) - 160 * s,
+        h.sprite("logo", x: Float(a.midX), y: Float(a.maxY) - 94 * s, w: logoW, h: logoH)
+        h.text("1986 BBC MICRO CLASSIC — REIMAGINED FOR MACOS", x: Float(a.midX), y: Float(a.maxY) - 156 * s,
                size: 13 * s, style: .body, align: .center, color: color(0.76, 0.84, 0.96), tracking: 2.5 * s)
 
         // Showcase all 4 forms across the title stone stage!
-        let castY = Float(a.maxY) - 235 * s
+        let castY = Float(a.maxY) - 224 * s
         h.sprite("wizardIdle", x: Float(a.midX) - 135 * s, y: castY, w: 48 * s, h: 70 * s)
         h.sprite("catIdle", x: Float(a.midX) - 45 * s, y: castY - 12 * s, w: 54 * s, h: 40 * s)
         h.sprite("monkeyIdle", x: Float(a.midX) + 45 * s, y: castY - 8 * s, w: 50 * s, h: 54 * s)
         h.sprite("duckFly0", x: Float(a.midX) + 135 * s, y: castY + 6 * s, w: 54 * s, h: 48 * s)
 
-        h.rect(x: Float(a.midX) - 210 * s, y: Float(a.midY) - 205 * s, w: 420 * s, h: 215 * s, color: RGBA(0.02, 0.03, 0.06, 0.72))
-        drawMenuItems(titleItems(), into: &h, W: W, topY: Float(a.midY) - 24 * s, s: s)
+        h.rect(x: Float(a.midX) - 210 * s, y: Float(a.midY) - 224 * s, w: 420 * s, h: 242 * s, color: RGBA(0.02, 0.03, 0.06, 0.76))
+        drawMenuItems(titleItems(), into: &h, W: W, topY: Float(a.midY) - 14 * s, s: s, rowSpacing: 36)
 
-        h.text("Choose VIEW › CHAMBER SELECT in menu bar to explore any of the 16 rooms", x: Float(a.midX), y: Float(a.minY) + 22 * s,
-               size: 12 * s, style: .body, align: .center, color: color(0.78, 0.84, 0.94))
+        h.text("I Manual · P Passwords · VIEW › CHAMBER SELECT explores all 16 rooms", x: Float(a.midX), y: Float(a.minY) + 20 * s,
+               size: 11.5 * s, style: .body, align: .center, color: color(0.78, 0.84, 0.94))
+    }
+
+    private func drawInstructions(into h: inout SpriteBatch, W: Float, H: Float) {
+        let pages = InstructionsBook.pages
+        let idx = max(0, min(pages.count - 1, instructionsPage))
+        let page = pages[idx]
+        let isMicro = (displayMode == .micro)
+        let s = max(0.55, min(1.35, min(W / 1440, H / 900)))
+
+        h.rect(x: 0, y: 0, w: W, h: H, color: RGBA(0, 0, 0, isMicro ? 0.90 : 0.78))
+
+        let pw = min(W * 0.90, 860 * s)
+        let ph = min(H * 0.88, 680 * s)
+        let px = (W - pw) * 0.5
+        let py = (H - ph) * 0.5
+        instrPanelRect = CGRect(x: CGFloat(px), y: CGFloat(py), width: CGFloat(pw), height: CGFloat(ph))
+
+        if isMicro {
+            // Authentic 1986 BBC Micro MODE 7 Teletext manual frame
+            h.rect(x: px, y: py, w: pw, h: ph, color: RGBA(0, 0, 0, 1))
+            let bCyan = RGBA(0.35, 0.96, 1.0, 1)
+            let bYellow = RGBA(1.0, 0.98, 0.22, 1)
+            let bGreen = RGBA(0.28, 1.0, 0.42, 1)
+            let bWhite = RGBA(1.0, 1.0, 1.0, 1)
+
+            // Crisp Mode 7 outer border & double top bar
+            h.rect(x: px, y: py + ph - 3, w: pw, h: 3, color: bCyan)
+            h.rect(x: px, y: py, w: pw, h: 3, color: bCyan)
+            h.rect(x: px, y: py, w: 3, h: ph, color: bCyan)
+            h.rect(x: px + pw - 3, y: py, w: 3, h: ph, color: bCyan)
+
+            h.text("IMOGEN", x: px + 26 * s, y: py + ph - 42 * s, size: 22 * s, style: .mono, align: .left, color: bYellow)
+            h.text(page.title, x: px + pw * 0.5, y: py + ph - 42 * s, size: 17 * s, style: .mono, align: .center, color: bCyan)
+            h.text("PAGE \(idx + 1)/\(pages.count)", x: px + pw - 26 * s, y: py + ph - 42 * s, size: 15 * s, style: .mono, align: .right, color: bYellow)
+
+            h.rect(x: px + 20 * s, y: py + ph - 62 * s, w: pw - 40 * s, h: 2, color: RGBA(0.35, 0.96, 1.0, 0.55))
+
+            var cursorY = py + ph - 94 * s
+            for line in page.lines {
+                if line.role == .spacer {
+                    cursorY -= 12 * s
+                    continue
+                }
+                let col: RGBA = switch line.role {
+                case .heading:    bCyan
+                case .subheading: bYellow
+                case .accent:     bGreen
+                case .body, .mono: bWhite
+                case .spacer:     bWhite
+                }
+                h.text(line.text, x: px + 28 * s, y: cursorY, size: 14 * s, style: .mono, align: .left, color: col)
+                cursorY -= 24 * s
+            }
+
+            // Mode 7 footer bar
+            let footerY = py + 58 * s
+            h.rect(x: px + 20 * s, y: footerY + 24 * s, w: pw - 40 * s, h: 2, color: RGBA(0.35, 0.96, 1.0, 0.55))
+            let flash = Float(0.55 + 0.45 * sin(time * 5.0))
+            h.text("Press <SPACE BAR> to continue · <LEFT/RIGHT> page · <P> passwords · <ESC> close",
+                   x: px + pw * 0.5, y: py + 62 * s, size: 12 * s, style: .mono, align: .center,
+                   color: RGBA(1.0 * flash + 0.2, 0.98 * flash + 0.2, 0.22, 1))
+        } else {
+            // Modern HD Arcane Grimoire frame
+            h.rect(x: px, y: py, w: pw, h: ph, color: RGBA(0.025, 0.035, 0.075, 0.95))
+            let borderGold = RGBA(0.85, 0.72, 0.36, 0.72)
+            h.rect(x: px, y: py + ph - 2, w: pw, h: 2, color: borderGold)
+            h.rect(x: px, y: py, w: pw, h: 2, color: borderGold)
+            h.rect(x: px, y: py, w: 2, h: ph, color: borderGold)
+            h.rect(x: px + pw - 2, y: py, w: 2, h: ph, color: borderGold)
+
+            let gold = color(0.96, 0.84, 0.48)
+            let cyan = color(0.44, 0.92, 1.0)
+            let bodyCol = color(0.92, 0.94, 0.98)
+
+            h.glowText(page.title, x: px + 34 * s, y: py + ph - 46 * s, size: 24 * s, style: .display, align: .left, color: gold, glowStrength: 0.35, tracking: 2 * s)
+            h.text(page.subtitle, x: px + 34 * s, y: py + ph - 68 * s, size: 11.5 * s, style: .body, align: .left, color: cyan * 0.85, tracking: 1.8 * s)
+            h.text("PAGE \(idx + 1) / \(pages.count)", x: px + pw - 34 * s, y: py + ph - 48 * s, size: 14 * s, style: .body, align: .right, color: gold, tracking: 1.5 * s)
+            h.rect(x: px + 30 * s, y: py + ph - 82 * s, w: pw - 60 * s, h: 1.5, color: RGBA(0.42, 0.84, 1.0, 0.32))
+
+            var cursorY = py + ph - 114 * s
+            for line in page.lines {
+                if line.role == .spacer {
+                    cursorY -= 12 * s
+                    continue
+                }
+                let st: FontStyle = (line.role == .mono) ? .mono : .body
+                let sz: Float = (line.role == .mono) ? 13.5 * s : (line.role == .heading ? 17 * s : 15 * s)
+                let col: RGBA = switch line.role {
+                case .heading:    gold
+                case .subheading: cyan
+                case .accent:     color(0.98, 0.86, 0.56)
+                case .body:       bodyCol
+                case .mono:       color(0.88, 0.94, 1.0)
+                case .spacer:     bodyCol
+                }
+                h.text(line.text, x: px + 36 * s, y: cursorY, size: sz, style: st, align: .left, color: col)
+                cursorY -= (line.role == .mono ? 23.5 * s : (line.role == .heading ? 26 * s : 24 * s))
+            }
+
+            h.rect(x: px + 30 * s, y: py + 74 * s, w: pw - 60 * s, h: 1.5, color: RGBA(0.42, 0.84, 1.0, 0.25))
+            h.text("LEFT/RIGHT or SPACE: Page   ·   P: Passwords   ·   G: BBC Mode 7   ·   ESC: Close",
+                   x: px + pw * 0.5, y: py + 56 * s, size: 11 * s, style: .mono, align: .center, color: color(0.68, 0.76, 0.88))
+        }
+
+        // Interactive footer buttons shared across Modern & BBC Mode 7
+        let btnW: Float = 128 * s, btnH: Float = 30 * s
+        let btnY = py + 18 * s
+        let btnFont: FontStyle = isMicro ? .mono : .body
+        let prevX = px + 36 * s
+        let nextX = px + 36 * s + btnW + 16 * s
+        let closeX = px + pw - 36 * s - btnW
+
+        instrPrevRect = CGRect(x: CGFloat(prevX), y: CGFloat(btnY), width: CGFloat(btnW), height: CGFloat(btnH))
+        instrNextRect = CGRect(x: CGFloat(nextX), y: CGFloat(btnY), width: CGFloat(btnW), height: CGFloat(btnH))
+        instrCloseRect = CGRect(x: CGFloat(closeX), y: CGFloat(btnY), width: CGFloat(btnW), height: CGFloat(btnH))
+
+        let btns: [(String, CGRect)] = [
+            ("← PREV", instrPrevRect),
+            ("NEXT →", instrNextRect),
+            ("CLOSE (ESC)", instrCloseRect)
+        ]
+        for (title, r) in btns {
+            let hovered = input.mousePoint.map { r.contains($0) } ?? false
+            let bg: RGBA = if isMicro {
+                hovered ? RGBA(0.35, 0.96, 1.0, 0.30) : RGBA(0.10, 0.14, 0.18, 0.90)
+            } else {
+                hovered ? RGBA(0.18, 0.42, 0.62, 0.95) : RGBA(0.06, 0.10, 0.18, 0.90)
+            }
+            let fg: RGBA = isMicro
+                ? (hovered ? RGBA(1, 1, 1, 1) : RGBA(1.0, 0.98, 0.22, 1))
+                : (hovered ? color(1, 1, 1) : color(0.84, 0.90, 0.98))
+            h.rect(x: Float(r.minX), y: Float(r.minY), w: Float(r.width), h: Float(r.height), color: bg)
+            h.text(title, x: Float(r.midX), y: Float(r.midY) - 6 * s, size: 12.5 * s, style: btnFont, align: .center, color: fg)
+        }
     }
 
     private func drawVictory(into h: inout SpriteBatch, W: Float, H: Float) {

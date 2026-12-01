@@ -85,7 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
         view.preferredFramesPerSecond = 120
         view.inputManager = input
         view.isPlayingProvider = { [weak self] in
-            guard let self, let scene = self.scene else { return false }
+            guard let self, let scene = self.scene, !scene.showInstructions else { return false }
             if case .playing = scene.engine.phase { return true }
             return false
         }
@@ -118,6 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
         game.addItem(withTitle: "New Quest (Classic Order)", action: #selector(newGameOrder), keyEquivalent: "n")
         game.addItem(withTitle: "New Quest (Shuffled)", action: #selector(newGameShuffled), keyEquivalent: "")
         game.addItem(withTitle: "Restart Room", action: #selector(restartRoom), keyEquivalent: "r")
+        game.addItem(withTitle: "Instructions (1986 Manual)", action: #selector(showInstructionsMenu), keyEquivalent: "i")
         game.addItem(withTitle: "Pause / Resume", action: #selector(togglePause), keyEquivalent: "p")
         game.addItem(withTitle: "Mute Sound", action: #selector(toggleMute), keyEquivalent: "m")
         gameItem.submenu = game
@@ -148,6 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
     @objc func newGameOrder() { scene.startGame(shuffled: false) }
     @objc func newGameShuffled() { scene.startGame(shuffled: true) }
     @objc func restartRoom() { scene.engine.restartCurrentLevel() }
+    @objc func showInstructionsMenu() { scene.openInstructions(page: 0) }
     @objc func togglePause() { scene.togglePause() }
     @objc func toggleMute() { scene.toggleMute() }
     @objc func selectMode(_ sender: NSMenuItem) {

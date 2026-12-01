@@ -21,8 +21,9 @@ enum Snapshot {
         scene.debugSetView(points, pixelHeight: CGFloat(px.h))
         let frame = FrameData()
 
-        func shoot(_ name: String) {
-            scene.buildFrame(frame)
+        func shoot(_ name: String, target: GameScene? = nil) {
+            let active = target ?? scene
+            active.buildFrame(frame)
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: renderer.outputFormat, width: px.w, height: px.h, mipmapped: false)
             d.usage = [.renderTarget, .shaderRead]
             d.storageMode = .shared
@@ -119,5 +120,23 @@ enum Snapshot {
         shoot("11_morph_wheel")
         scene.debugMorphWheelSelection = nil
         scene.debugControllerFamily = nil
+
+        // Instructions Manual Showcases (Modern HD Story, BBC Micro Mode 7 Teletext Intro, Passwords)
+        let titleScene = GameScene(renderer: renderer, audio: audio, input: input)
+        titleScene.debugSetView(points, pixelHeight: CGFloat(px.h))
+        titleScene.debugPump(seconds: 0.2)
+
+        titleScene.displayMode = .modern
+        titleScene.debugShowInstructions(page: 1)
+        shoot("12_instructions_hd", target: titleScene)
+
+        titleScene.displayMode = .micro
+        titleScene.debugShowInstructions(page: 0)
+        shoot("13_instructions_bbc_mode7", target: titleScene)
+
+        titleScene.displayMode = .modern
+        titleScene.debugShowInstructions(page: InstructionsBook.passwordsPageIndex)
+        shoot("14_instructions_passwords", target: titleScene)
+        titleScene.debugHideInstructions()
     }
 }

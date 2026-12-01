@@ -77,7 +77,7 @@ final class InputManager {
         static let a: UInt16 = 0, s: UInt16 = 1, d: UInt16 = 2, f: UInt16 = 3, h: UInt16 = 4
         static let z: UInt16 = 6, x: UInt16 = 7, c: UInt16 = 8, q: UInt16 = 12, w: UInt16 = 13, e: UInt16 = 14, r: UInt16 = 15
         static let num1: UInt16 = 18, num2: UInt16 = 19, num3: UInt16 = 20, num4: UInt16 = 21
-        static let m: UInt16 = 46, p: UInt16 = 35, g: UInt16 = 5
+        static let m: UInt16 = 46, p: UInt16 = 35, g: UInt16 = 5, i: UInt16 = 34
         static let space: UInt16 = 49, enter: UInt16 = 36, ret: UInt16 = 76, tab: UInt16 = 48, esc: UInt16 = 53
     }
 
