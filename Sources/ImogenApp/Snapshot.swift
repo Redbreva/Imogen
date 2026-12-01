@@ -155,5 +155,13 @@ enum Snapshot {
         scene.debugShowHint()
         shoot("17_hint_bbc")
         scene.debugHideOverlays()
+
+        // Refined Monkey Showcase: Rope Climbing on Level 1 (Modern HD)
+        scene.displayMode = .modern
+        scene.engine.jumpToLevel(1, playingImmediately: true)
+        scene.debugPump(seconds: 0.05, input: InputState(morphTo: .monkey))
+        scene.debugPump(seconds: 0.55, input: InputState(right: true))
+        scene.debugPump(seconds: 0.70, input: InputState(up: true))
+        shoot("18_monkey_climb_hd")
     }
 }

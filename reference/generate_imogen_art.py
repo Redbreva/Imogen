@@ -640,9 +640,16 @@ def main() -> None:
     bbc_sprites: dict[str, Image.Image] = {}
 
     # 1. Process 6 generated realistic dark-fantasy character concepts -> natural aspect keyframes
+    monkey_dir = SRC_DIR / "monkey"
+    monkey_frames = {
+        k: Image.open(monkey_dir / f"{k}.png").convert("RGBA")
+        for k in [
+            "monkeyIdle", "monkeyWalk0", "monkeyWalk1", "monkeyWalk2", "monkeyWalk3",
+            "monkeyJump", "monkeyClimb0", "monkeyClimb1", "monkeyClimb2", "monkeyClimb3",
+        ]
+    }
     raw_wizard = fit_hero(clean_cutout(Image.open(CUT_DIR / "wizard.png"), SRC_DIR / "wizard.jpg"), (96, 176), pad_bottom=2)
     raw_cat = fit_hero(crop_cat_ground_line(clean_cutout(Image.open(CUT_DIR / "cat.png"), SRC_DIR / "cat.jpg")), (164, 96), pad_bottom=2)
-    raw_monkey = fit_hero(clean_cutout(Image.open(CUT_DIR / "monkey.png"), SRC_DIR / "monkey.jpg"), (140, 118), pad_bottom=2)
     raw_duck = fit_hero(clean_cutout(Image.open(CUT_DIR / "duck.png"), SRC_DIR / "duck.jpg"), (140, 118), pad_bottom=2)
     raw_whippet = fit_hero(clean_cutout(Image.open(CUT_DIR / "whippet.png"), SRC_DIR / "whippet.jpg"), (156, 112), pad_bottom=2)
     raw_baboon = fit_hero(clean_cutout(Image.open(CUT_DIR / "baboon.png"), SRC_DIR / "baboon.jpg"), (136, 126), pad_bottom=2)
@@ -663,13 +670,7 @@ def main() -> None:
         "catRun3": deform_stride(raw_cat, lean_deg=1.5, bob_y=-1, leg_shear=4.0),
         "catLeap": deform_stride(raw_cat, lean_deg=9.0, scale_x=1.06, bob_y=-4, leg_shear=12.0),
 
-        "monkeyIdle": raw_monkey,
-        "monkeyWalk0": deform_stride(raw_monkey, lean_deg=3.0, bob_y=-2, leg_shear=9.0),
-        "monkeyWalk1": raw_monkey,
-        "monkeyWalk2": deform_stride(raw_monkey, lean_deg=-2.0, bob_y=-2, leg_shear=-9.0),
-        "monkeyWalk3": deform_stride(raw_monkey, lean_deg=1.0, bob_y=0, leg_shear=3.0),
-        "monkeyClimb0": deform_stride(raw_monkey, lean_deg=-12.0, bob_y=-2),
-        "monkeyClimb1": deform_stride(raw_monkey.transpose(Image.Transpose.FLIP_LEFT_RIGHT), lean_deg=12.0, bob_y=-2),
+        **monkey_frames,
 
         "duckFly0": raw_duck,
         "duckFly1": deform_stride(raw_duck, scale_y=0.86, bob_y=4),

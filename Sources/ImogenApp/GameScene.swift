@@ -1167,6 +1167,7 @@ final class GameScene {
         let drawW: Float
         let drawH: Float
         let spr: String
+        var xOffset: Double = 0
         switch p.form {
         case .wizard:
             // Preserve true natural 96:176 hero ratio & ~14.5% BBC playfield height ratio
@@ -1214,9 +1215,9 @@ final class GameScene {
             }
 
         case .monkey:
-            drawW = (isMicro ? 44 : 60) * facingSign
-            drawH = isMicro ? 48 : 50
             if isMicro {
+                drawW = 44 * facingSign
+                drawH = 48
                 if p.onRopeId != nil {
                     let f = Int(p.climbCycle) % 2
                     spr = "bbc_monkey_climb\(f)"
@@ -1227,13 +1228,25 @@ final class GameScene {
                     spr = "bbc_monkey_idle"
                 }
             } else if p.onRopeId != nil {
-                let f = Int(p.climbCycle) % 2
+                let f = Int(p.climbCycle * 1.4) % 4
                 spr = "monkeyClimb\(f)"
+                drawW = 52 * facingSign
+                drawH = 62
+                // Shift body away from grip hand so fingertips & toes clamp dead-center onto the rope
+                xOffset = -Double(facingSign) * 20.0
+            } else if !p.onGround {
+                spr = "monkeyJump"
+                drawW = 68 * facingSign
+                drawH = 52
             } else if abs(p.vel.x) > 8 {
                 let f = Int(p.walkCycle) % 4
                 spr = "monkeyWalk\(f)"
+                drawW = 66 * facingSign
+                drawH = 50
             } else {
                 spr = "monkeyIdle"
+                drawW = 66 * facingSign
+                drawH = 50
             }
 
         case .duck:
@@ -1248,7 +1261,7 @@ final class GameScene {
             }
         }
 
-        let centerPos = w(p.pos.x, p.pos.y - Double(drawH) * 0.5 + 2)
+        let centerPos = w(p.pos.x + xOffset, p.pos.y - Double(drawH) * 0.5 + 2)
         b.sprite(spr, x: centerPos.x, y: centerPos.y, w: drawW, h: drawH, lit: lit, specular: 0.38)
         _ = s
 
@@ -1298,7 +1311,13 @@ final class GameScene {
             let boxW: Float = 152 * s, boxH: Float = 58 * s
             h.rect(x: leftX - boxW * 0.5, y: fy - boxH * 0.5, w: boxW, h: boxH,
                    color: active ? RGBA(0.14, 0.30, 0.45, 0.85) : RGBA(0.05, 0.07, 0.12, 0.75))
-            h.sprite(icon, x: leftX - 42 * s, y: fy, w: 38 * s, h: 46 * s,
+            let (iconW, iconH): (Float, Float) = switch form {
+            case .wizard: (28 * s, 48 * s)
+            case .cat:    (48 * s, 28 * s)
+            case .monkey: (46 * s, 36 * s)
+            case .duck:   (42 * s, 36 * s)
+            }
+            h.sprite(icon, x: leftX - 42 * s, y: fy, w: iconW, h: iconH,
                      color: unlocked ? RGBA(1, 1, 1, 1) : RGBA(0.35, 0.35, 0.45, 0.45))
             h.text(form.displayName, x: leftX + 18 * s, y: fy + 2 * s, size: 13 * s, style: .body, align: .center,
                    color: active ? cyan : (unlocked ? white : color(0.42, 0.45, 0.52)))
@@ -1416,7 +1435,13 @@ final class GameScene {
                 h.sprite("ring", x: mx, y: my, w: boxW + 10 * s, h: boxH + 10 * s,
                          color: unlocked ? color(0.45, 0.96, 1.0) : color(0.95, 0.42, 0.32))
             }
-            h.sprite(icon, x: mx, y: my + 9 * s, w: 42 * s, h: 46 * s,
+            let (mW, mH): (Float, Float) = switch form {
+            case .wizard: (28 * s, 48 * s)
+            case .cat:    (52 * s, 30 * s)
+            case .monkey: (48 * s, 38 * s)
+            case .duck:   (44 * s, 38 * s)
+            }
+            h.sprite(icon, x: mx, y: my + 9 * s, w: mW, h: mH,
                      color: unlocked ? RGBA(1, 1, 1, 1) : RGBA(0.35, 0.35, 0.45, 0.40))
             h.text(form.displayName, x: mx, y: my - 21 * s, size: 11 * s, style: .body, align: .center,
                    color: isSel ? color(1, 1, 1) : (unlocked ? color(0.84, 0.90, 0.98) : color(0.45, 0.48, 0.56)))
@@ -1763,7 +1788,7 @@ final class GameScene {
         let castY = Float(a.maxY) - 224 * s
         h.sprite("wizardIdle", x: Float(a.midX) - 135 * s, y: castY, w: 48 * s, h: 70 * s)
         h.sprite("catIdle", x: Float(a.midX) - 45 * s, y: castY - 12 * s, w: 54 * s, h: 40 * s)
-        h.sprite("monkeyIdle", x: Float(a.midX) + 45 * s, y: castY - 8 * s, w: 50 * s, h: 54 * s)
+        h.sprite("monkeyIdle", x: Float(a.midX) + 45 * s, y: castY - 9 * s, w: 68 * s, h: 52 * s)
         h.sprite("duckFly0", x: Float(a.midX) + 135 * s, y: castY + 6 * s, w: 54 * s, h: 48 * s)
 
         h.rect(x: Float(a.midX) - 210 * s, y: Float(a.midY) - 224 * s, w: 420 * s, h: 242 * s, color: RGBA(0.02, 0.03, 0.06, 0.76))
