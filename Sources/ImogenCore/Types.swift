@@ -101,6 +101,29 @@ public enum ImogenForm: String, CaseIterable, Codable, Sendable {
     public var canFly: Bool { self == .duck }
 }
 
+/// Pure cardinal Morph Wheel selector & zero-waste release resolver used by controller input and unit tests.
+public enum MorphWheelHelper {
+    public static func directionSelection(x: Float, y: Float, deadzone: Float = 0.36) -> ImogenForm? {
+        let mag = hypotf(x, y)
+        guard mag >= deadzone else { return nil }
+        if abs(y) >= abs(x) {
+            return y > 0 ? .wizard : .duck
+        } else {
+            return x < 0 ? .cat : .monkey
+        }
+    }
+
+    public static func commitOnRelease(
+        selection: ImogenForm?,
+        currentForm: ImogenForm,
+        availableForms: [ImogenForm]
+    ) -> ImogenForm? {
+        guard let target = selection else { return nil }
+        guard target != currentForm, availableForms.contains(target) else { return nil }
+        return target
+    }
+}
+
 public enum Facing: Int, Codable, Sendable {
     case left = -1
     case right = 1

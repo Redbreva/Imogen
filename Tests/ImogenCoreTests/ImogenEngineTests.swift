@@ -158,4 +158,21 @@ final class ImogenEngineTests: XCTestCase {
             }
         }
     }
+
+    func testControllerMorphWheelIsZeroWasteWhenCancelledOrLocked() {
+        XCTAssertNil(MorphWheelHelper.directionSelection(x: 0.1, y: 0.1))
+        XCTAssertEqual(MorphWheelHelper.directionSelection(x: 0.0, y: 0.9), .wizard)
+        XCTAssertEqual(MorphWheelHelper.directionSelection(x: -0.9, y: 0.1), .cat)
+        XCTAssertEqual(MorphWheelHelper.directionSelection(x: 0.9, y: -0.1), .monkey)
+        XCTAssertEqual(MorphWheelHelper.directionSelection(x: 0.0, y: -0.9), .duck)
+
+        let formsNoDuck: [ImogenForm] = [.wizard, .cat, .monkey]
+        // Same form or locked Duck -> nil (0 changes spent!)
+        XCTAssertNil(MorphWheelHelper.commitOnRelease(selection: .wizard, currentForm: .wizard, availableForms: formsNoDuck))
+        XCTAssertNil(MorphWheelHelper.commitOnRelease(selection: .duck, currentForm: .wizard, availableForms: formsNoDuck))
+        XCTAssertNil(MorphWheelHelper.commitOnRelease(selection: nil, currentForm: .wizard, availableForms: formsNoDuck))
+        // Different unlocked form -> single clean transition
+        XCTAssertEqual(MorphWheelHelper.commitOnRelease(selection: .monkey, currentForm: .wizard, availableForms: formsNoDuck), .monkey)
+        XCTAssertEqual(MorphWheelHelper.commitOnRelease(selection: .duck, currentForm: .wizard, availableForms: [.wizard, .cat, .monkey, .duck]), .duck)
+    }
 }

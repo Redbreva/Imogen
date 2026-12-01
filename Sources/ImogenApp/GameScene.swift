@@ -20,6 +20,8 @@ final class GameScene {
     }
     var muted: Bool = false { didSet { audio.masterMuted = muted } }
     var showHint: Bool = false
+    var debugMorphWheelSelection: ImogenForm?
+    var debugControllerFamily: InputManager.ControllerFamily?
 
     private var atlas: Atlas { renderer.atlas }
     private var effects = Effects()
@@ -183,13 +185,20 @@ final class GameScene {
         }
 
         if isTitle {
-            updateTitle()
+            updateTitle(dt: clamped)
         } else if isPaused {
-            updatePaused()
+            updatePaused(dt: clamped)
         } else if isVictory {
-            updateVictory()
+            updateVictory(dt: clamped)
         } else {
             updatePlaying(clamped)
+        }
+
+        let sceneActs = input.consumeSceneActions()
+        if sceneActs.cycleDisplay { cycleDisplayMode() }
+        if sceneActs.toggleHint && isPlayingPhase {
+            showHint.toggle()
+            if showHint { engine.setHintStatus() }
         }
 
         effects.update(dt: Float(clamped))
@@ -227,9 +236,9 @@ final class GameScene {
         ]
     }
 
-    private func updateTitle() {
+    private func updateTitle(dt: Double) {
         hoverMenu()
-        let m = input.menu()
+        let m = input.menu(dt: dt)
         let items = titleItems()
         if m.up { menuIndex = (menuIndex + items.count - 1) % items.count; audio.menuMove() }
         if m.down { menuIndex = (menuIndex + 1) % items.count; audio.menuMove() }
@@ -245,9 +254,9 @@ final class GameScene {
         }
     }
 
-    private func updatePaused() {
+    private func updatePaused(dt: Double) {
         hoverMenu()
-        let m = input.menu()
+        let m = input.menu(dt: dt)
         let items = pauseItems()
         if m.pause || m.back || input.consumeControllerPauseEdge() {
             isPaused = false
@@ -267,8 +276,8 @@ final class GameScene {
         }
     }
 
-    private func updateVictory() {
-        let m = input.menu()
+    private func updateVictory(dt: Double) {
+        let m = input.menu(dt: dt)
         if m.confirm || m.back {
             audio.menuSelect()
             startGame(shuffled: false)
@@ -276,14 +285,18 @@ final class GameScene {
     }
 
     private func updatePlaying(_ dt: Double) {
-        let m = input.menu()
+        let m = input.menu(dt: dt)
         if m.pause || input.consumeControllerPauseEdge() {
             togglePause()
             return
         }
         accumulator += dt
         while accumulator >= fixedStep {
-            let ins = input.gameplayInput()
+            let ins = input.gameplayInput(
+                dt: fixedStep,
+                currentForm: engine.player.form,
+                availableForms: engine.availableForms()
+            )
             engine.update(dt: fixedStep, input: ins)
             drainEvents()
             accumulator -= fixedStep
@@ -852,14 +865,22 @@ final class GameScene {
         let cyan = color(0.42, 0.90, 1.0)
         let white = color(0.96, 0.97, 0.98)
 
-        // LEFT SIDEBAR: Shape Forms (1-4), Transformations Left, Carried Item
+        let activePadFamily: InputManager.ControllerFamily = debugControllerFamily ??
+            ((input.lastDevice == .controller || input.controllerFamily != .none) ? input.controllerFamily : .none)
+
+        // LEFT SIDEBAR: Shape Forms (1-4 / Controller), Transformations Left, Carried Item
         h.text("SHAPES", x: leftX, y: H - 64 * s, size: 15 * s, style: .body, align: .center, color: label, tracking: 2.5 * s)
-        let forms: [(ImogenForm, String, String)] = [
-            (.wizard, "wizardIdle", "1"),
-            (.cat, "catIdle", "2"),
-            (.monkey, "monkeyIdle", "3"),
-            (.duck, "duckFly0", "4")
-        ]
+        let forms: [(ImogenForm, String, String)] = switch activePadFamily {
+        case .playstation:
+            [(.wizard, "wizardIdle", "L1+↑ · L2+△"), (.cat, "catIdle", "L1+← · L2+○"),
+             (.monkey, "monkeyIdle", "L1+→ · L2+□"), (.duck, "duckFly0", "L1+↓ · L2+✕")]
+        case .xbox, .generic:
+            [(.wizard, "wizardIdle", "LB+↑ · LT+Y"), (.cat, "catIdle", "LB+← · LT+B"),
+             (.monkey, "monkeyIdle", "LB+→ · LT+X"), (.duck, "duckFly0", "LB+↓ · LT+A")]
+        case .none:
+            [(.wizard, "wizardIdle", "KEY 1"), (.cat, "catIdle", "KEY 2"),
+             (.monkey, "monkeyIdle", "KEY 3"), (.duck, "duckFly0", "KEY 4")]
+        }
         for (i, (form, icon, keyStr)) in forms.enumerated() {
             let fy = H - (124 + Float(i) * 76) * s
             let active = engine.player.form == form
@@ -871,7 +892,7 @@ final class GameScene {
                      color: unlocked ? RGBA(1, 1, 1, 1) : RGBA(0.35, 0.35, 0.45, 0.45))
             h.text(form.displayName, x: leftX + 18 * s, y: fy + 2 * s, size: 13 * s, style: .body, align: .center,
                    color: active ? cyan : (unlocked ? white : color(0.42, 0.45, 0.52)))
-            h.text("KEY \(keyStr)", x: leftX + 18 * s, y: fy - 16 * s, size: 10 * s, style: .mono, align: .center, color: gold * 0.85)
+            h.text(keyStr, x: leftX + 18 * s, y: fy - 16 * s, size: 9.5 * s, style: .mono, align: .center, color: gold * 0.85)
         }
 
         h.text("CHANGES LEFT", x: leftX, y: H - 424 * s, size: 14 * s, style: .body, align: .center, color: label, tracking: 2 * s)
@@ -896,25 +917,118 @@ final class GameScene {
         let cleared = engine.progress.data.clearedLevels.count
         h.glowText("\(cleared) / 16", x: rightX, y: H - 230 * s, size: 32 * s, style: .display, color: gold, glowStrength: 0.45)
 
-        h.text("CONTROLS", x: rightX, y: 270 * s, size: 14 * s, style: .body, align: .center, color: cyan, tracking: 2 * s)
-        let lines = [
-            "MOVE / CLIMB : Arrows / WASD",
-            "JUMP / FLY   : Space",
-            "PICKUP / USE : E or Return",
-            "DROP ITEM    : Q or C",
-            "SHIFT FORM   : 1-4 / Tab",
-            "RESET ROOM   : R   HINT : H"
-        ]
+        h.text(activePadFamily == .none ? "CONTROLS" : activePadFamily.label, x: rightX, y: 274 * s,
+               size: 14 * s, style: .body, align: .center, color: cyan, tracking: 2 * s)
+        let lines: [String] = switch activePadFamily {
+        case .playstation:
+            [
+                "MOVE / CLIMB : L-Stick / D-Pad",
+                "JUMP / FLY   : Cross (✕)",
+                "PICKUP / USE : Square (□)",
+                "DROP ITEM    : Circle (○)",
+                "MORPH WHEEL  : Hold L1/R1 + Stick",
+                "QUICK MORPH  : L2 + △ / ○ / □ / ✕",
+                "HINT : △  RESET : Hold Create"
+            ]
+        case .xbox, .generic:
+            [
+                "MOVE / CLIMB : L-Stick / D-Pad",
+                "JUMP / FLY   : A Button",
+                "PICKUP / USE : X Button",
+                "DROP ITEM    : B Button",
+                "MORPH WHEEL  : Hold LB/RB + Stick",
+                "QUICK MORPH  : LT + Y / B / X / A",
+                "HINT : Y  RESET : Hold View"
+            ]
+        case .none:
+            [
+                "MOVE / CLIMB : Arrows / WASD",
+                "JUMP / FLY   : Space",
+                "PICKUP / USE : E or Return",
+                "DROP ITEM    : Q or C",
+                "SHIFT FORM   : 1-4 / Tab",
+                "RESET ROOM   : R   HINT : H"
+            ]
+        }
         for (i, line) in lines.enumerated() {
-            h.text(line, x: rightX, y: (234 - Float(i) * 24) * s, size: 11.5 * s, style: .mono, align: .center, color: white * 0.85)
+            h.text(line, x: rightX, y: (238 - Float(i) * 22) * s, size: 11 * s, style: .mono, align: .center, color: white * 0.85)
         }
 
         h.text("M mute   G \(displayMode.title.lowercased())   F full screen   Esc pause", x: W * 0.5, y: 12 * s,
                size: 12.5 * s, style: .body, align: .center, color: label * 0.82)
 
+        if let sel = (input.morphWheelOpen ? (input.morphWheelSelection ?? engine.player.form) : debugMorphWheelSelection) {
+            drawMorphWheel(selection: sel, family: activePadFamily, into: &h, a: a, s: s)
+        }
+        if input.resetHoldProgress > 0.05 {
+            drawResetHoldBar(progress: input.resetHoldProgress, into: &h, W: W, a: a, s: s)
+        }
         if engine.statusBannerTimer > 0 {
             drawStatusBanner(engine.statusBannerText, into: &h, W: W, a: a, s: s)
         }
+    }
+
+    private func drawMorphWheel(selection: ImogenForm, family: InputManager.ControllerFamily, into h: inout SpriteBatch, a: CGRect, s: Float) {
+        let cx = Float(a.midX)
+        let cy = Float(a.midY) + 18 * s
+        let radius: Float = 130 * s
+        let available = engine.availableForms()
+        let isPS = family == .playstation
+
+        // Soft arcane dark aura behind wheel
+        h.sprite("dot", x: cx, y: cy, w: 380 * s, h: 380 * s, color: RGBA(0.01, 0.02, 0.05, 0.90))
+        h.sprite("ring", x: cx, y: cy, w: radius * 2.0, h: radius * 2.0, color: RGBA(0.45, 0.86, 1.0, 0.36))
+
+        let slices: [(ImogenForm, String, Float, Float, String)] = [
+            (.wizard, "wizardIdle", 0, radius, isPS ? "UP · △" : "UP · Y"),
+            (.cat, "catIdle", -radius, 0, isPS ? "LEFT · ○" : "LEFT · B"),
+            (.monkey, "monkeyIdle", radius, 0, isPS ? "RIGHT · □" : "RIGHT · X"),
+            (.duck, "duckFly0", 0, -radius, isPS ? "DOWN · ✕" : "DOWN · A"),
+        ]
+
+        for (form, icon, dx, dy, hintGlyph) in slices {
+            let mx = cx + dx
+            let my = cy + dy
+            let isSel = (form == selection)
+            let isCur = (form == engine.player.form)
+            let unlocked = available.contains(form)
+            let boxW: Float = 96 * s, boxH: Float = 84 * s
+
+            let bgCol: RGBA = if isSel && unlocked {
+                RGBA(0.14, 0.36, 0.52, 0.96)
+            } else if isCur {
+                RGBA(0.10, 0.16, 0.24, 0.92)
+            } else {
+                RGBA(0.04, 0.06, 0.10, 0.90)
+            }
+            h.rect(x: mx - boxW * 0.5, y: my - boxH * 0.5, w: boxW, h: boxH, color: bgCol)
+            if isSel {
+                h.sprite("ring", x: mx, y: my, w: boxW + 10 * s, h: boxH + 10 * s,
+                         color: unlocked ? color(0.45, 0.96, 1.0) : color(0.95, 0.42, 0.32))
+            }
+            h.sprite(icon, x: mx, y: my + 9 * s, w: 42 * s, h: 46 * s,
+                     color: unlocked ? RGBA(1, 1, 1, 1) : RGBA(0.35, 0.35, 0.45, 0.40))
+            h.text(form.displayName, x: mx, y: my - 21 * s, size: 11 * s, style: .body, align: .center,
+                   color: isSel ? color(1, 1, 1) : (unlocked ? color(0.84, 0.90, 0.98) : color(0.45, 0.48, 0.56)))
+            h.text(unlocked ? hintGlyph : "LOCKED", x: mx, y: my - 35 * s, size: 9.5 * s, style: .mono, align: .center,
+                   color: unlocked ? color(0.95, 0.82, 0.44) : color(0.85, 0.38, 0.32))
+        }
+
+        let sameOrLocked = (selection == engine.player.form) || !available.contains(selection)
+        let centerMsg = sameOrLocked ? "CANCEL (0 COST)" : "RELEASE -> \(selection.displayName)"
+        h.rect(x: cx - 72 * s, y: cy - 22 * s, w: 144 * s, h: 46 * s, color: RGBA(0.03, 0.05, 0.09, 0.96))
+        h.text("MORPH WHEEL", x: cx, y: cy + 7 * s, size: 11.5 * s, style: .body, align: .center, color: color(0.95, 0.84, 0.48))
+        h.text(centerMsg, x: cx, y: cy - 11 * s, size: 10.5 * s, style: .mono, align: .center,
+               color: sameOrLocked ? color(0.76, 0.82, 0.90) : color(0.45, 0.96, 1.0))
+    }
+
+    private func drawResetHoldBar(progress: Float, into h: inout SpriteBatch, W: Float, a: CGRect, s: Float) {
+        let bw: Float = 260 * s
+        let x0 = W * 0.5 - bw * 0.5
+        let y0 = Float(a.minY) + 64 * s
+        h.rect(x: x0 - 8, y: y0 - 12 * s, w: bw + 16, h: 36 * s, color: RGBA(0.04, 0.02, 0.02, 0.90))
+        h.rect(x: x0, y: y0 - 6 * s, w: bw * max(0.02, min(1, progress)), h: 6 * s, color: color(1.0, 0.48, 0.30))
+        h.text("HOLD TO RESET ROOM...", x: W * 0.5, y: y0 + 6 * s, size: 11 * s, style: .mono, align: .center, color: color(1.0, 0.82, 0.72))
     }
 
     private func drawBBCMicroTopHUD(into h: inout SpriteBatch, W: Float, H: Float) {
@@ -948,11 +1062,12 @@ final class GameScene {
             forms.append((.duck, "bbc_ico_duck", 15, 14))
         }
         let formsStartX = Float(a.minX) + 110 * pxScale
+        let handTargetForm = (input.morphWheelOpen ? input.morphWheelSelection : debugMorphWheelSelection) ?? engine.player.form
         for (idx, (form, key, kw, kh)) in forms.enumerated() {
             let cx = formsStartX + Float(idx) * boxStep
             h.sprite("bbc_ico_box", x: cx, y: barY, w: iconBoxW, h: iconBoxH, lit: false)
             h.sprite(key, x: cx, y: barY, w: kw * pxScale, h: kh * pxScale, lit: false)
-            if form == engine.player.form {
+            if form == handTargetForm {
                 h.sprite("bbc_ico_hand", x: cx + 2 * pxScale, y: barY + 17 * pxScale,
                          w: 18 * pxScale, h: 13 * pxScale, lit: false)
             }

@@ -106,5 +106,18 @@ enum Snapshot {
         scene.engine.jumpToLevel(1, playingImmediately: true)
         scene.debugPump(seconds: 0.1)
         shoot("10_resized_4x3")
+
+        // Stage 5: PS5 DualSense Controller + Zero-Waste Arcane Morph Wheel Showcase
+        points = CGSize(width: 1440, height: 900)
+        px = (w: 1920, h: 1200)
+        scene.debugSetView(points, pixelHeight: CGFloat(px.h))
+        scene.displayMode = .modern
+        scene.engine.jumpToLevel(1, playingImmediately: true)
+        scene.debugControllerFamily = .playstation
+        scene.debugMorphWheelSelection = .monkey
+        scene.debugPump(seconds: 0.15)
+        shoot("11_morph_wheel")
+        scene.debugMorphWheelSelection = nil
+        scene.debugControllerFamily = nil
     }
 }
