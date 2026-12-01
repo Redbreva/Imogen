@@ -4,6 +4,9 @@ public struct ImogenProgressData: Codable, Sendable {
     public var clearedLevels: Set<Int> = []
     public var bestByLevel: [Int: LevelBestRecord] = [:]
     public var questScores: [QuestScoreEntry] = []
+    public var savedLevelNumber: Int?
+    public var savedChangesRemaining: Int?
+    public var savedDuckUnlocked: Bool?
 
     public init() {}
 }
@@ -28,6 +31,15 @@ public final class ProgressStore {
                 QuestScoreEntry(initials: "ARC", levelsCleared: 8,  changesRemaining: 24, totalTimeSeconds: 420)
             ]
         }
+    }
+
+    public var hasSavedCheckpoint: Bool { data.savedLevelNumber != nil }
+
+    public func saveCheckpoint(levelNumber: Int, changesRemaining: Int, duckUnlocked: Bool) {
+        data.savedLevelNumber = levelNumber
+        data.savedChangesRemaining = changesRemaining
+        data.savedDuckUnlocked = duckUnlocked
+        save()
     }
 
     public func recordLevelClear(levelNumber: Int, changesUsed: Int, timeSeconds: Double) {

@@ -37,7 +37,7 @@ def save_spr_entry(idx: int, name: str, fg=CYAN, bg=BLACK, flip_x=True):
 def save_ico_entry(idx: int, name: str, fg=YELLOW, bg=BLACK):
     p = ico_ptrs[idx]
     end = ico_ptrs[idx+1] if idx+1 < len(ico_ptrs) else len(ico)
-    im, _ = ex.decode_bbc_sprite(ico[p:end], fg=fg, bg=bg, flip_x=False)
+    im, _ = ex.decode_bbc_sprite(ico[p:end], fg=fg, bg=bg, flip_x=True)
     im.save(BBC_DIR / f"{name}.png")
     return im
 
@@ -238,7 +238,13 @@ def extract_shot_tiles():
 def main():
     # HUD Icons from icodata (Yellow #FEFB39 on Black)
     save_ico_entry(1, "bbc_ico_box", fg=YELLOW, bg=BLACK)
-    save_ico_entry(2, "bbc_ico_music", fg=YELLOW, bg=BLACK)
+    music_on = save_ico_entry(2, "bbc_ico_music", fg=YELLOW, bg=BLACK)
+    music_off = music_on.copy()
+    mpx = music_off.load()
+    for yy in range(min(3, music_off.height)):
+        for xx in range(min(3, music_off.width)):
+            mpx[xx, yy] = BLACK
+    music_off.save(BBC_DIR / "bbc_ico_music_off.png")
     save_ico_entry(3, "bbc_ico_info", fg=YELLOW, bg=BLACK)
     save_ico_entry(4, "bbc_ico_wizard", fg=YELLOW, bg=BLACK)
     save_ico_entry(5, "bbc_ico_cat", fg=YELLOW, bg=BLACK)
@@ -253,7 +259,7 @@ def main():
     duck_ico.save(BBC_DIR / "bbc_ico_duck.png")
 
     # Yellow pointing hand cursor above HUD form box (from sprdata[29] = u20)
-    save_spr_entry(29, "bbc_ico_hand", fg=YELLOW, bg=CLEAR, flip_x=False)
+    save_spr_entry(29, "bbc_ico_hand", fg=YELLOW, bg=CLEAR, flip_x=True)
     make_digit_font()
     extract_shot_tiles()
 

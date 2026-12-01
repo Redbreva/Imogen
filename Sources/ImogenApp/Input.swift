@@ -46,6 +46,8 @@ final class InputManager {
 
     private var downKeys: Set<UInt16> = []
     private var pressedKeys: Set<UInt16> = []
+    private var gameplayPressedKeys: Set<UInt16> = []
+    private var typedCharacters: String = ""
     private var menuNav = MenuNav()
     private var actions = SceneActions()
 
@@ -78,6 +80,8 @@ final class InputManager {
         static let z: UInt16 = 6, x: UInt16 = 7, c: UInt16 = 8, q: UInt16 = 12, w: UInt16 = 13, e: UInt16 = 14, r: UInt16 = 15
         static let num1: UInt16 = 18, num2: UInt16 = 19, num3: UInt16 = 20, num4: UInt16 = 21
         static let m: UInt16 = 46, p: UInt16 = 35, g: UInt16 = 5, i: UInt16 = 34
+        static let leftBracket: UInt16 = 33, rightBracket: UInt16 = 30, slash: UInt16 = 44, deleteKey: UInt16 = 51
+        static let f5: UInt16 = 96, f9: UInt16 = 101
         static let space: UInt16 = 49, enter: UInt16 = 36, ret: UInt16 = 76, tab: UInt16 = 48, esc: UInt16 = 53
     }
 
@@ -146,6 +150,12 @@ final class InputManager {
         lastDevice = .keyboard
         downKeys.insert(code)
         pressedKeys.insert(code)
+        if isPlaying {
+            gameplayPressedKeys.insert(code)
+        }
+        if let chars = characters {
+            typedCharacters.append(chars)
+        }
 
         if !isPlaying {
             if code == K.up || code == K.w { menuNav.up = true }
@@ -156,7 +166,6 @@ final class InputManager {
             if code == K.esc { menuNav.back = true }
         }
         if code == K.p || code == K.esc { menuNav.pause = true }
-        _ = characters
     }
 
     func keyUp(_ code: UInt16) {
@@ -181,6 +190,8 @@ final class InputManager {
     func clearAll() {
         downKeys.removeAll()
         pressedKeys.removeAll()
+        gameplayPressedKeys.removeAll()
+        typedCharacters = ""
         menuNav = MenuNav()
         actions = SceneActions()
         mouseDown = false
@@ -189,6 +200,16 @@ final class InputManager {
         resetHoldProgress = 0
         optionsHoldTime = 0
         optionsWasDown = false
+    }
+
+    func clearGameplayEdges() {
+        gameplayPressedKeys.removeAll()
+    }
+
+    func consumeTypedCharacters() -> String {
+        let out = typedCharacters
+        typedCharacters = ""
+        return out
     }
 
     func wasPressed(_ code: UInt16) -> Bool { pressedKeys.contains(code) }
@@ -250,20 +271,20 @@ final class InputManager {
         s.down = downKeys.contains(K.down) || downKeys.contains(K.s)
 
         let movingHoriz = s.left || s.right
-        let bbcReturnJustPressed = pressedKeys.contains(K.enter) || pressedKeys.contains(K.ret)
+        let bbcReturnJustPressed = gameplayPressedKeys.contains(K.enter) || gameplayPressedKeys.contains(K.ret)
         let bbcReturnHeld = downKeys.contains(K.enter) || downKeys.contains(K.ret)
 
-        s.jumpPressed = pressedKeys.contains(K.space) || (bbcReturnJustPressed && movingHoriz)
+        s.jumpPressed = gameplayPressedKeys.contains(K.space) || (bbcReturnJustPressed && movingHoriz)
         s.jumpHeld = downKeys.contains(K.space) || (bbcReturnHeld && movingHoriz)
-        s.usePressed = pressedKeys.contains(K.e) || (bbcReturnJustPressed && !movingHoriz)
-        s.dropPressed = pressedKeys.contains(K.q) || pressedKeys.contains(K.c)
-        s.restartPressed = pressedKeys.contains(K.r)
-        s.cycleForm = pressedKeys.contains(K.tab)
+        s.usePressed = gameplayPressedKeys.contains(K.e) || (bbcReturnJustPressed && !movingHoriz)
+        s.dropPressed = gameplayPressedKeys.contains(K.q) || gameplayPressedKeys.contains(K.c)
+        s.restartPressed = gameplayPressedKeys.contains(K.r)
+        s.cycleForm = gameplayPressedKeys.contains(K.tab)
 
-        if pressedKeys.contains(K.num1) { s.morphTo = .wizard }
-        else if pressedKeys.contains(K.num2) { s.morphTo = .cat }
-        else if pressedKeys.contains(K.num3) { s.morphTo = .monkey }
-        else if pressedKeys.contains(K.num4) { s.morphTo = .duck }
+        if gameplayPressedKeys.contains(K.num1) { s.morphTo = .wizard }
+        else if gameplayPressedKeys.contains(K.num2) { s.morphTo = .cat }
+        else if gameplayPressedKeys.contains(K.num3) { s.morphTo = .monkey }
+        else if gameplayPressedKeys.contains(K.num4) { s.morphTo = .duck }
 
         if let pad = controller?.extendedGamepad {
             let lx = pad.leftThumbstick.xAxis.value
@@ -383,6 +404,7 @@ final class InputManager {
             resetHoldProgress = 0
         }
 
+        gameplayPressedKeys.removeAll()
         return s
     }
 
@@ -397,6 +419,7 @@ final class InputManager {
 
     func endFrame() {
         pressedKeys.removeAll()
+        typedCharacters = ""
         menuNav = MenuNav()
     }
 

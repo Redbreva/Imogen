@@ -137,6 +137,12 @@ enum Snapshot {
         titleScene.displayMode = .modern
         titleScene.debugShowInstructions(page: InstructionsBook.passwordsPageIndex)
         shoot("14_instructions_passwords", target: titleScene)
-        titleScene.debugHideInstructions()
+        titleScene.debugHideOverlays()
+
+        scene.displayMode = .micro
+        scene.engine.jumpToLevel(1, playingImmediately: true)
+        scene.debugShowPasswordPrompt(text: "SAXOPHOBIA")
+        shoot("15_bbc_password_prompt")
+        scene.debugHideOverlays()
     }
 }

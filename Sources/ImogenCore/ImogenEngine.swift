@@ -79,8 +79,77 @@ public final class ImogenEngine {
         setStatus("ROOM RESET — CHANGES RESTORED TO \(changesRemaining)", duration: 2.0)
     }
 
+    public static let bbcPasswords: [(code: String, password: String, levelNumber: Int)] = [
+        ("A", "BALLOONACY", 1),
+        ("B", "DRIPPING-STUFF", 2),
+        ("C", "SEE-SWORD", 13),
+        ("D", "GNU-PROBLEM", 6),
+        ("E", "WHIP-IT", 3),
+        ("F", "SAXOPHOBIA", 4),
+        ("G", "DOWN-AND-OUT", 5),
+        ("H", "FOLLOW-ME", 11),
+        ("I", "DUCK-EGG-BLUES", 14),
+        ("J", "PAVLOV-WAS-HERE", 7),
+        ("K", "TENDER-HOOKS", 8),
+        ("L", "BABBOONACY", 12),
+        ("M", "APPLESOURCE", 9),
+        ("N", "HAMSTER-JAM", 10),
+        ("O", "FIRE-WORKS", 15),
+        ("P", "TIME-FLIES", 16)
+    ]
+
+    public static func passwordEntry(forLevel number: Int) -> (code: String, password: String, levelNumber: Int) {
+        bbcPasswords.first(where: { $0.levelNumber == number }) ?? bbcPasswords[0]
+    }
+
+    public static func levelNumber(forPassword raw: String) -> Int? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if trimmed.isEmpty { return nil }
+        if let num = Int(trimmed), (1...LevelData.allLevels.count).contains(num) {
+            return num
+        }
+        let clean = trimmed.replacingOccurrences(of: "-", with: "").replacingOccurrences(of: " ", with: "")
+        for entry in bbcPasswords {
+            if trimmed == entry.code { return entry.levelNumber }
+            let target = entry.password.replacingOccurrences(of: "-", with: "")
+            if clean == target { return entry.levelNumber }
+        }
+        if clean == "BABOONACY" { return 12 }
+        return nil
+    }
+
     public func setHintStatus() {
-        setStatus(currentLevelDef.hint, duration: 5.0)
+        let entry = Self.passwordEntry(forLevel: currentLevelDef.number)
+        setStatus("[\(entry.code): \(entry.password)] \(currentLevelDef.hint)", duration: 5.5)
+    }
+
+    public func setStatusBanner(_ msg: String, duration: Double = 3.2) {
+        setStatus(msg, duration: duration)
+    }
+
+    public func saveCheckpoint() {
+        progress.saveCheckpoint(
+            levelNumber: currentLevelDef.number,
+            changesRemaining: changesRemaining,
+            duckUnlocked: duckUnlocked
+        )
+        let entry = Self.passwordEntry(forLevel: currentLevelDef.number)
+        setStatus("SAVED: \(currentLevelDef.title) [\(entry.code)] (\(changesRemaining) CHANGES)", duration: 3.0)
+    }
+
+    @discardableResult
+    public func loadCheckpoint() -> Bool {
+        guard let savedLevel = progress.data.savedLevelNumber else {
+            setStatus("NO SAVED POSITION YET — CLICK DISC OR PRESS F5 TO SAVE", duration: 3.0)
+            return false
+        }
+        changesRemaining = max(1, progress.data.savedChangesRemaining ?? ImogenConfig.initialChanges)
+        loadLevel(number: savedLevel, keepPhase: .playing)
+        if progress.data.savedDuckUnlocked == true {
+            duckUnlocked = true
+        }
+        setStatus("LOADED: \(currentLevelDef.title) (\(changesRemaining) CHANGES)", duration: 3.0)
+        return true
     }
 
     private func setStatus(_ msg: String, duration: Double = 2.6) {

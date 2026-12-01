@@ -23,15 +23,32 @@ final class GameScene {
     var debugMorphWheelSelection: ImogenForm?
     var debugControllerFamily: InputManager.ControllerFamily?
 
+    private enum BBCIconAction {
+        case saveDisc, toggleMusic, passwordPrompt, statusInfo
+        case morph(ImogenForm)
+    }
+
     private var atlas: Atlas { renderer.atlas }
     private var effects = Effects()
-    private var isPaused: Bool = false
+    private(set) var isPaused: Bool = false
     private(set) var showInstructions: Bool = false
+    private(set) var showPasswordPrompt: Bool = false
+    private(set) var showStatusOverlay: Bool = false
     private var instructionsPage: Int = 0
     private var instrPrevRect: CGRect = .zero
     private var instrNextRect: CGRect = .zero
     private var instrCloseRect: CGRect = .zero
     private var instrPanelRect: CGRect = .zero
+    private var bbcIconPointerIndex: Int? = nil
+    private var bbcIconRects: [(action: BBCIconAction, rect: CGRect)] = []
+    private var pendingIconMorph: ImogenForm? = nil
+    private var passwordText: String = ""
+    private var passwordError: String = ""
+    private var passwordListIndex: Int = 0
+    private var passwordRowRects: [CGRect] = []
+    private var passwordConfirmRect: CGRect = .zero
+    private var passwordCancelRect: CGRect = .zero
+    private var statusCloseRect: CGRect = .zero
     private var menuIndex: Int = 0
     private var menuRects: [CGRect] = []
     private var lastMouse: CGPoint?
@@ -103,6 +120,10 @@ final class GameScene {
         effects.reset()
         isPaused = false
         showInstructions = false
+        showPasswordPrompt = false
+        showStatusOverlay = false
+        bbcIconPointerIndex = nil
+        pendingIconMorph = nil
         showHint = false
         menuIndex = 0
         audio.setMusicEnabled(true)
@@ -113,6 +134,10 @@ final class GameScene {
         effects.reset()
         isPaused = false
         showInstructions = false
+        showPasswordPrompt = false
+        showStatusOverlay = false
+        bbcIconPointerIndex = nil
+        pendingIconMorph = nil
         showHint = false
         engine.jumpToLevel(number)
     }
@@ -120,11 +145,64 @@ final class GameScene {
     func openInstructions(page: Int = 0) {
         instructionsPage = max(0, min(InstructionsBook.pages.count - 1, page))
         showInstructions = true
+        showPasswordPrompt = false
+        showStatusOverlay = false
         if isPlayingPhase { isPaused = true }
+        input.clearGameplayEdges()
     }
 
     func closeInstructions() {
         showInstructions = false
+        input.clearGameplayEdges()
+    }
+
+    func triggerSaveIcon() {
+        guard isPlayingPhase || isVictory else { return }
+        audio.menuSelect()
+        engine.saveCheckpoint()
+    }
+
+    func triggerLoadCheckpoint() {
+        audio.menuSelect()
+        if isTitle {
+            engine.startNewQuest(shuffled: false, startLevel: 1)
+        }
+        isPaused = false
+        showInstructions = false
+        showPasswordPrompt = false
+        showStatusOverlay = false
+        bbcIconPointerIndex = nil
+        engine.loadCheckpoint()
+        input.clearGameplayEdges()
+    }
+
+    func openPasswordPrompt() {
+        audio.menuSelect()
+        passwordText = ""
+        passwordError = ""
+        passwordListIndex = max(0, ImogenEngine.bbcPasswords.firstIndex(where: { $0.levelNumber == engine.currentLevelDef.number }) ?? 0)
+        showPasswordPrompt = true
+        showStatusOverlay = false
+        showInstructions = false
+        bbcIconPointerIndex = nil
+        _ = input.consumeTypedCharacters()
+        input.clearGameplayEdges()
+    }
+
+    func closePasswordPrompt() {
+        showPasswordPrompt = false
+        input.clearGameplayEdges()
+    }
+
+    func toggleStatusOverlay() {
+        audio.menuSelect()
+        showStatusOverlay.toggle()
+        if showStatusOverlay {
+            showPasswordPrompt = false
+            showInstructions = false
+            bbcIconPointerIndex = nil
+        }
+        input.clearGameplayEdges()
     }
 
     func cycleDisplayMode() {
@@ -188,6 +266,19 @@ final class GameScene {
         showInstructions = true
     }
     func debugHideInstructions() { showInstructions = false }
+    func debugShowPasswordPrompt(text: String = "SAXOPHOBIA") {
+        passwordText = text
+        passwordError = ""
+        passwordListIndex = max(0, ImogenEngine.bbcPasswords.firstIndex(where: { $0.password == text }) ?? 0)
+        showPasswordPrompt = true
+        showInstructions = false
+        showStatusOverlay = false
+    }
+    func debugHideOverlays() {
+        showInstructions = false
+        showPasswordPrompt = false
+        showStatusOverlay = false
+    }
     func debugClearEffects() { effects.reset() }
 
     // MARK: - Frame Update
@@ -199,22 +290,39 @@ final class GameScene {
         time += clamped
         if hintTimer > 0 { hintTimer = max(0, hintTimer - clamped) }
 
-        if input.wasPressed(InputManager.K.m) { toggleMute() }
-        if input.wasPressed(InputManager.K.g) { cycleDisplayMode() }
-        if input.wasPressed(InputManager.K.f) { host?.toggleFullScreen() }
-        if input.wasPressed(InputManager.K.h) && isPlayingPhase {
-            showHint.toggle()
-            if showHint { engine.setHintStatus() }
+        if !showPasswordPrompt {
+            if input.wasPressed(InputManager.K.m) { toggleMute() }
+            if input.wasPressed(InputManager.K.g) { cycleDisplayMode() }
+            if input.wasPressed(InputManager.K.f) { host?.toggleFullScreen() }
+            if !showInstructions && !showStatusOverlay && isPlayingPhase {
+                if input.wasPressed(InputManager.K.h) {
+                    showHint.toggle()
+                    if showHint { engine.setHintStatus() }
+                }
+                if input.wasPressed(InputManager.K.f5) { triggerSaveIcon() }
+                if input.wasPressed(InputManager.K.f9) { triggerLoadCheckpoint() }
+                if input.wasPressed(InputManager.K.slash) { openPasswordPrompt() }
+            }
         }
 
-        if showInstructions {
+        if showPasswordPrompt {
+            updatePasswordPrompt(dt: clamped)
+            input.clearGameplayEdges()
+        } else if showStatusOverlay {
+            updateStatusOverlay(dt: clamped)
+            input.clearGameplayEdges()
+        } else if showInstructions {
             updateInstructions(dt: clamped)
+            input.clearGameplayEdges()
         } else if isTitle {
             updateTitle(dt: clamped)
+            input.clearGameplayEdges()
         } else if isPaused {
             updatePaused(dt: clamped)
+            input.clearGameplayEdges()
         } else if isVictory {
             updateVictory(dt: clamped)
+            input.clearGameplayEdges()
         } else {
             updatePlaying(clamped)
         }
@@ -365,19 +473,199 @@ final class GameScene {
         }
     }
 
+    private func activeBBCIconActions() -> [BBCIconAction] {
+        var list: [BBCIconAction] = [
+            .saveDisc,
+            .toggleMusic,
+            .passwordPrompt,
+            .statusInfo,
+            .morph(.wizard),
+            .morph(.cat),
+            .morph(.monkey)
+        ]
+        if engine.availableForms().contains(.duck) {
+            list.append(.morph(.duck))
+        }
+        return list
+    }
+
+    private func performBBCIconAction(_ action: BBCIconAction) {
+        switch action {
+        case .saveDisc:
+            triggerSaveIcon()
+        case .toggleMusic:
+            audio.menuSelect()
+            toggleMute()
+        case .passwordPrompt:
+            openPasswordPrompt()
+        case .statusInfo:
+            toggleStatusOverlay()
+        case .morph(let form):
+            pendingIconMorph = form
+        }
+    }
+
+    private func submitPasswordEntry() {
+        let trimmed = passwordText.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if trimmed == "QUIT" {
+            audio.menuSelect()
+            closePasswordPrompt()
+            isPaused = true
+            menuIndex = 0
+            return
+        }
+        if trimmed.isEmpty {
+            let entry = ImogenEngine.bbcPasswords[passwordListIndex]
+            audio.menuSelect()
+            closePasswordPrompt()
+            engine.jumpToLevel(entry.levelNumber, playingImmediately: true)
+            engine.setStatusBanner("WARPED TO \(entry.code): \(entry.password)")
+            return
+        }
+        if let target = ImogenEngine.levelNumber(forPassword: trimmed) {
+            let entry = ImogenEngine.passwordEntry(forLevel: target)
+            audio.menuSelect()
+            closePasswordPrompt()
+            engine.jumpToLevel(target, playingImmediately: true)
+            engine.setStatusBanner("WARPED TO \(entry.code): \(entry.password)")
+        } else {
+            audio.menuMove()
+            passwordError = "UNKNOWN PASSWORD '\(trimmed)' — PICK A CHAMBER OR TRY A..P"
+        }
+    }
+
+    private func updatePasswordPrompt(dt: Double) {
+        let typed = input.consumeTypedCharacters()
+        for ch in typed.uppercased() {
+            if (ch >= "A" && ch <= "Z") || (ch >= "0" && ch <= "9") || ch == "-" || ch == " " {
+                if passwordText.count < 18 {
+                    passwordText.append(ch)
+                    passwordError = ""
+                }
+            }
+        }
+        if input.wasPressed(InputManager.K.deleteKey) && !passwordText.isEmpty {
+            passwordText.removeLast()
+            passwordError = ""
+        }
+        if input.wasPressed(InputManager.K.esc) {
+            audio.menuSelect()
+            closePasswordPrompt()
+            return
+        }
+        if input.wasPressed(InputManager.K.up) {
+            let n = ImogenEngine.bbcPasswords.count
+            passwordListIndex = (passwordListIndex + n - 1) % n
+            passwordText = ImogenEngine.bbcPasswords[passwordListIndex].password
+            passwordError = ""
+            audio.menuMove()
+            return
+        }
+        if input.wasPressed(InputManager.K.down) {
+            let n = ImogenEngine.bbcPasswords.count
+            passwordListIndex = (passwordListIndex + 1) % n
+            passwordText = ImogenEngine.bbcPasswords[passwordListIndex].password
+            passwordError = ""
+            audio.menuMove()
+            return
+        }
+        if input.wasPressed(InputManager.K.enter) || input.wasPressed(InputManager.K.ret) {
+            submitPasswordEntry()
+            return
+        }
+        let m = input.menu(dt: dt)
+        if m.back {
+            audio.menuSelect()
+            closePasswordPrompt()
+            return
+        }
+        if m.confirm && input.lastDevice == .mouse, let pt = input.mousePoint {
+            if passwordCancelRect.contains(pt) {
+                audio.menuSelect()
+                closePasswordPrompt()
+            } else if passwordConfirmRect.contains(pt) {
+                submitPasswordEntry()
+            } else if let idx = passwordRowRects.firstIndex(where: { $0.contains(pt) }) {
+                let entry = ImogenEngine.bbcPasswords[idx]
+                audio.menuSelect()
+                closePasswordPrompt()
+                engine.jumpToLevel(entry.levelNumber, playingImmediately: true)
+                engine.setStatusBanner("WARPED TO \(entry.code): \(entry.password)")
+            }
+        }
+    }
+
+    private func updateStatusOverlay(dt: Double) {
+        let m = input.menu(dt: dt)
+        if m.back || m.confirm || input.wasPressed(InputManager.K.esc) ||
+            input.wasPressed(InputManager.K.space) || input.wasPressed(InputManager.K.enter) ||
+            input.wasPressed(InputManager.K.ret) {
+            audio.menuSelect()
+            showStatusOverlay = false
+            input.clearGameplayEdges()
+        }
+    }
+
     private func updatePlaying(_ dt: Double) {
         let m = input.menu(dt: dt)
+
+        if displayMode == .micro {
+            let actions = activeBBCIconActions()
+            if input.wasPressed(InputManager.K.leftBracket) {
+                let fallback = 4 + (activeBBCIconActions().dropFirst(4).firstIndex(where: {
+                    if case .morph(let f) = $0 { return f == engine.player.form }
+                    return false
+                }) ?? 0)
+                let cur = bbcIconPointerIndex ?? fallback
+                bbcIconPointerIndex = (cur + actions.count - 1) % actions.count
+                audio.menuMove()
+            }
+            if input.wasPressed(InputManager.K.rightBracket) {
+                let fallback = 4 + (activeBBCIconActions().dropFirst(4).firstIndex(where: {
+                    if case .morph(let f) = $0 { return f == engine.player.form }
+                    return false
+                }) ?? 0)
+                let cur = bbcIconPointerIndex ?? fallback
+                bbcIconPointerIndex = (cur + 1) % actions.count
+                audio.menuMove()
+            }
+            if let ptr = bbcIconPointerIndex, ptr < actions.count,
+               input.wasPressed(InputManager.K.enter) || input.wasPressed(InputManager.K.ret) || input.wasPressed(InputManager.K.space) {
+                let targetAction = actions[ptr]
+                bbcIconPointerIndex = nil
+                input.clearGameplayEdges()
+                performBBCIconAction(targetAction)
+                return
+            }
+            if input.lastDevice == .mouse && m.confirm, let pt = input.mousePoint,
+               let hit = bbcIconRects.first(where: { $0.rect.contains(pt) }) {
+                bbcIconPointerIndex = nil
+                input.clearGameplayEdges()
+                performBBCIconAction(hit.action)
+                return
+            }
+        }
+
         if m.pause || input.consumeControllerPauseEdge() {
+            if bbcIconPointerIndex != nil {
+                bbcIconPointerIndex = nil
+                return
+            }
             togglePause()
             return
         }
+
         accumulator += dt
         while accumulator >= fixedStep {
-            let ins = input.gameplayInput(
+            var ins = input.gameplayInput(
                 dt: fixedStep,
                 currentForm: engine.player.form,
                 availableForms: engine.availableForms()
             )
+            if let forced = pendingIconMorph {
+                ins.morphTo = forced
+                pendingIconMorph = nil
+            }
             engine.update(dt: fixedStep, input: ins)
             drainEvents()
             accumulator -= fixedStep
@@ -473,10 +761,15 @@ final class GameScene {
 
         if showInstructions {
             drawInstructions(into: &hud, W: W, H: H)
+        } else if showPasswordPrompt {
+            drawPasswordPrompt(into: &hud, W: W, H: H)
+        } else if showStatusOverlay {
+            drawStatusOverlay(into: &hud, W: W, H: H)
         }
 
-        if input.lastDevice == .mouse, let m = input.mousePoint, isTitle || isPaused || showInstructions {
-            hud.sprite("reticle", x: Float(m.x), y: Float(m.y), w: 22, h: 22, color: glow(color(0.45, 0.96, 1.0), 0.9))
+        if input.lastDevice == .mouse, let m = input.mousePoint,
+           isTitle || isPaused || showInstructions || showPasswordPrompt || showStatusOverlay || displayMode == .micro {
+            hud.sprite("reticle", x: Float(m.x), y: Float(m.y), w: 20, h: 20, color: glow(color(0.45, 0.96, 1.0), 0.85))
         }
 
         frame.world = world.items
@@ -1126,37 +1419,62 @@ final class GameScene {
         let iconBoxH = 19 * pxScale
         let boxStep = 20 * pxScale
 
-        // Left action/system icons: [i] [♪] [?] [!]
-        let leftIcons = ["bbc_ico_info", "bbc_ico_music", "bbc_ico_help", "bbc_ico_warn"]
+        bbcIconRects = []
+        var iconCenters: [CGFloat] = []
+
+        // Left action/system icons: [Disc] [Music] [?] [!]
+        let musicKey = muted ? "bbc_ico_music_off" : "bbc_ico_music"
+        let leftIcons: [(String, BBCIconAction)] = [
+            ("bbc_ico_info", .saveDisc),
+            (musicKey, .toggleMusic),
+            ("bbc_ico_help", .passwordPrompt),
+            ("bbc_ico_warn", .statusInfo)
+        ]
         let leftStartX = Float(a.minX) + 10 * pxScale
-        for (idx, key) in leftIcons.enumerated() {
+        for (idx, (key, action)) in leftIcons.enumerated() {
             let cx = leftStartX + Float(idx) * boxStep
+            iconCenters.append(CGFloat(cx))
+            bbcIconRects.append((action, CGRect(x: CGFloat(cx - iconBoxW * 0.5), y: CGFloat(barY - iconBoxH * 0.5),
+                                                width: CGFloat(iconBoxW), height: CGFloat(iconBoxH))))
             h.sprite("bbc_ico_box", x: cx, y: barY, w: iconBoxW, h: iconBoxH, lit: false)
             let iw: Float = (idx == 3 ? 6 : (idx == 2 ? 10 : (idx == 1 ? 13 : 11))) * pxScale
             let ih: Float = (idx == 0 ? 11 : (idx == 1 ? 14 : 13)) * pxScale
             h.sprite(key, x: cx, y: barY, w: iw, h: ih, lit: false)
         }
 
-        // Center morph icons: [CAT] [MONKEY] [WIZARD] (+ [DUCK] when unlocked) with pointing hand above active form
+        // Center morph icons in exact 1, 2, 3, 4 key order: [1: WIZARD] [2: CAT] [3: MONKEY] (+ [4: DUCK])
         var forms: [(ImogenForm, String, Float, Float)] = [
+            (.wizard, "bbc_ico_wizard", 15, 16),
             (.cat, "bbc_ico_cat", 11, 12),
-            (.monkey, "bbc_ico_monkey", 14, 12),
-            (.wizard, "bbc_ico_wizard", 15, 16)
+            (.monkey, "bbc_ico_monkey", 14, 12)
         ]
         if engine.availableForms().contains(.duck) {
             forms.append((.duck, "bbc_ico_duck", 15, 14))
         }
         let formsStartX = Float(a.minX) + 110 * pxScale
         let handTargetForm = (input.morphWheelOpen ? input.morphWheelSelection : debugMorphWheelSelection) ?? engine.player.form
+        var activeFormCenterX = CGFloat(formsStartX)
         for (idx, (form, key, kw, kh)) in forms.enumerated() {
             let cx = formsStartX + Float(idx) * boxStep
+            iconCenters.append(CGFloat(cx))
+            bbcIconRects.append((.morph(form), CGRect(x: CGFloat(cx - iconBoxW * 0.5), y: CGFloat(barY - iconBoxH * 0.5),
+                                                      width: CGFloat(iconBoxW), height: CGFloat(iconBoxH))))
             h.sprite("bbc_ico_box", x: cx, y: barY, w: iconBoxW, h: iconBoxH, lit: false)
             h.sprite(key, x: cx, y: barY, w: kw * pxScale, h: kh * pxScale, lit: false)
             if form == handTargetForm {
-                h.sprite("bbc_ico_hand", x: cx + 2 * pxScale, y: barY + 17 * pxScale,
-                         w: 18 * pxScale, h: 13 * pxScale, lit: false)
+                activeFormCenterX = CGFloat(cx)
             }
         }
+
+        let pointerX: Float
+        if let ptr = bbcIconPointerIndex, ptr < iconCenters.count {
+            pointerX = Float(iconCenters[ptr])
+        } else {
+            pointerX = Float(activeFormCenterX)
+        }
+        // Down-left pointing hand points cleanly onto the selected box top edge
+        h.sprite("bbc_ico_hand", x: pointerX + 4 * pxScale, y: barY + 17 * pxScale,
+                 w: 18 * pxScale, h: 13 * pxScale, lit: false)
 
         // Held item subtle indicator if carrying
         if let held = engine.player.carrying {
@@ -1182,6 +1500,140 @@ final class GameScene {
             h.text(engine.statusBannerText, x: Float(a.midX), y: max(6, Float(a.minY) * 0.5 - 4),
                    size: 11 * pxScale, style: .mono, align: .center, color: RGBA(1.0, 0.98, 0.22, 1))
         }
+    }
+
+    private func drawPasswordPrompt(into h: inout SpriteBatch, W: Float, H: Float) {
+        let isMicro = (displayMode == .micro)
+        let s = max(0.55, min(1.3, min(W / 1440, H / 900)))
+        h.rect(x: 0, y: 0, w: W, h: H, color: RGBA(0, 0, 0, isMicro ? 0.88 : 0.78))
+
+        let pw = min(W * 0.88, 760 * s)
+        let ph = min(H * 0.82, 540 * s)
+        let px = (W - pw) * 0.5
+        let py = (H - ph) * 0.5
+
+        let bg = isMicro ? RGBA(0, 0, 0, 1) : RGBA(0.025, 0.035, 0.075, 0.96)
+        let borderCol = isMicro ? RGBA(0.35, 0.96, 1.0, 1) : RGBA(0.85, 0.72, 0.36, 0.8)
+        let titleCol = isMicro ? RGBA(1.0, 0.98, 0.22, 1) : color(0.96, 0.84, 0.48)
+        let cyanCol = RGBA(0.44, 0.92, 1.0, 1)
+        let textCol = RGBA(0.95, 0.96, 0.98, 1)
+
+        h.rect(x: px, y: py, w: pw, h: ph, color: bg)
+        h.rect(x: px, y: py + ph - 2, w: pw, h: 2, color: borderCol)
+        h.rect(x: px, y: py, w: pw, h: 2, color: borderCol)
+        h.rect(x: px, y: py, w: 2, h: ph, color: borderCol)
+        h.rect(x: px + pw - 2, y: py, w: 2, h: ph, color: borderCol)
+
+        h.text("ENTER CHAMBER PASSWORD", x: px + pw * 0.5, y: py + ph - 40 * s, size: 22 * s,
+               style: isMicro ? .mono : .display, align: .center, color: titleCol)
+        h.text("Type a 1986 password (A-P or full code) or click a chamber below", x: px + pw * 0.5, y: py + ph - 64 * s,
+               size: 12 * s, style: .body, align: .center, color: cyanCol)
+
+        // Input box
+        let boxX = px + 44 * s, boxY = py + ph - 114 * s, boxW = pw - 88 * s, boxH = 34 * s
+        h.rect(x: boxX, y: boxY, w: boxW, h: boxH, color: isMicro ? RGBA(0.08, 0.12, 0.14, 1) : RGBA(0.06, 0.09, 0.16, 1))
+        let blink = Int(time * 2.5) % 2 == 0 ? "_" : " "
+        let shown = passwordText.isEmpty ? "TYPE CODE OR USE ARROWS\(blink)" : (passwordText + blink)
+        h.text(shown, x: boxX + 14 * s, y: boxY + 10 * s, size: 15 * s, style: .mono, align: .left,
+               color: passwordText.isEmpty ? RGBA(0.55, 0.62, 0.72, 1) : titleCol)
+
+        if !passwordError.isEmpty {
+            h.text(passwordError, x: px + pw * 0.5, y: boxY - 18 * s, size: 11.5 * s, style: .mono, align: .center,
+                   color: RGBA(1.0, 0.42, 0.32, 1))
+        }
+
+        // Compact 2-column chamber directory (clickable + arrow selectable)
+        passwordRowRects = []
+        let listTop = boxY - 40 * s
+        let colW = (pw - 96 * s) * 0.5
+        for (i, entry) in ImogenEngine.bbcPasswords.enumerated() {
+            let col = i / 8
+            let row = i % 8
+            let rx = px + 44 * s + Float(col) * (colW + 8 * s)
+            let ry = listTop - Float(row) * 32 * s
+            let r = CGRect(x: CGFloat(rx), y: CGFloat(ry - 6 * s), width: CGFloat(colW), height: CGFloat(26 * s))
+            passwordRowRects.append(r)
+
+            let hovered = input.mousePoint.map { r.contains($0) } ?? false
+            let selected = (i == passwordListIndex) || hovered
+            if selected {
+                h.rect(x: rx, y: ry - 6 * s, w: colW, h: 26 * s,
+                       color: isMicro ? RGBA(0.02, 0.11, 0.16, 1.0) : RGBA(0.10, 0.22, 0.36, 0.92))
+            }
+            let cleared = engine.progress.data.clearedLevels.contains(entry.levelNumber) ? "*" : " "
+            h.text("\(entry.code) - \(entry.password) \(cleared)", x: rx + 10 * s, y: ry + 1 * s,
+                   size: 12.5 * s, style: .mono, align: .left, color: selected ? titleCol : textCol)
+        }
+
+        // Action buttons
+        let btnW: Float = 138 * s, btnH: Float = 30 * s, btnY = py + 20 * s
+        passwordConfirmRect = CGRect(x: CGFloat(px + pw * 0.5 - btnW - 14 * s), y: CGFloat(btnY), width: CGFloat(btnW), height: CGFloat(btnH))
+        passwordCancelRect = CGRect(x: CGFloat(px + pw * 0.5 + 14 * s), y: CGFloat(btnY), width: CGFloat(btnW), height: CGFloat(btnH))
+        for (label, r, accent) in [("WARP (RETURN)", passwordConfirmRect, true), ("CANCEL (ESC)", passwordCancelRect, false)] {
+            let hov = input.mousePoint.map { r.contains($0) } ?? false
+            h.rect(x: Float(r.minX), y: Float(r.minY), w: Float(r.width), h: Float(r.height),
+                   color: hov ? RGBA(0.24, 0.50, 0.72, 0.95) : (accent ? RGBA(0.12, 0.28, 0.44, 0.92) : RGBA(0.08, 0.11, 0.17, 0.90)))
+            h.text(label, x: Float(r.midX), y: Float(r.midY) - 6 * s, size: 12 * s, style: isMicro ? .mono : .body, align: .center,
+                   color: titleCol)
+        }
+    }
+
+    private func drawStatusOverlay(into h: inout SpriteBatch, W: Float, H: Float) {
+        let isMicro = (displayMode == .micro)
+        let s = max(0.55, min(1.3, min(W / 1440, H / 900)))
+        h.rect(x: 0, y: 0, w: W, h: H, color: RGBA(0, 0, 0, isMicro ? 0.88 : 0.78))
+
+        let pw = min(W * 0.88, 780 * s)
+        let ph = min(H * 0.82, 540 * s)
+        let px = (W - pw) * 0.5
+        let py = (H - ph) * 0.5
+
+        let bg = isMicro ? RGBA(0, 0, 0, 1) : RGBA(0.025, 0.035, 0.075, 0.96)
+        let borderCol = isMicro ? RGBA(0.35, 0.96, 1.0, 1) : RGBA(0.85, 0.72, 0.36, 0.8)
+        let titleCol = isMicro ? RGBA(1.0, 0.98, 0.22, 1) : color(0.96, 0.84, 0.48)
+        let cyanCol = RGBA(0.44, 0.92, 1.0, 1)
+        let greenCol = RGBA(0.34, 0.96, 0.48, 1)
+        let dimCol = RGBA(0.68, 0.74, 0.84, 1)
+
+        h.rect(x: px, y: py, w: pw, h: ph, color: bg)
+        h.rect(x: px, y: py + ph - 2, w: pw, h: 2, color: borderCol)
+        h.rect(x: px, y: py, w: pw, h: 2, color: borderCol)
+        h.rect(x: px, y: py, w: 2, h: ph, color: borderCol)
+        h.rect(x: px + pw - 2, y: py, w: 2, h: ph, color: borderCol)
+
+        let curEntry = ImogenEngine.passwordEntry(forLevel: engine.currentLevelDef.number)
+        h.text("CHAMBER STATUS (!)", x: px + pw * 0.5, y: py + ph - 40 * s, size: 22 * s,
+               style: isMicro ? .mono : .display, align: .center, color: titleCol)
+        h.text("CURRENT: \(curEntry.code) - \(engine.currentLevelDef.title)   |   CHANGES LEFT: \(engine.changesRemaining)   |   CLEARED: \(engine.progress.data.clearedLevels.count)/16",
+               x: px + pw * 0.5, y: py + ph - 68 * s, size: 12 * s, style: .mono, align: .center, color: cyanCol)
+        h.text("HINT: \(engine.currentLevelDef.hint)", x: px + pw * 0.5, y: py + ph - 94 * s,
+               size: 12 * s, style: .body, align: .center, color: greenCol)
+
+        h.rect(x: px + 34 * s, y: py + ph - 110 * s, w: pw - 68 * s, h: 1.5, color: borderCol)
+
+        let listTop = py + ph - 142 * s
+        let colW = (pw - 88 * s) * 0.5
+        for (i, entry) in ImogenEngine.bbcPasswords.enumerated() {
+            let col = i / 8
+            let row = i % 8
+            let rx = px + 44 * s + Float(col) * (colW + 8 * s)
+            let ry = listTop - Float(row) * 32 * s
+            let isDone = engine.progress.data.clearedLevels.contains(entry.levelNumber)
+            let isHere = (entry.levelNumber == engine.currentLevelDef.number)
+            let mark = isDone ? "[DONE]" : (isHere ? "[HERE]" : "[    ]")
+            let colr = isDone ? greenCol : (isHere ? titleCol : dimCol)
+            h.text("\(mark) \(entry.code) - \(entry.password)", x: rx + 6 * s, y: ry, size: 12.5 * s, style: .mono, align: .left, color: colr)
+        }
+
+        let savedText = engine.progress.hasSavedCheckpoint ? "CHECKPOINT SAVED (F9 LOAD)" : "PRESS F5 OR CLICK DISC TO SAVE"
+        h.text(savedText, x: px + pw * 0.5, y: py + 58 * s, size: 11.5 * s, style: .mono, align: .center, color: cyanCol)
+
+        let btnW: Float = 140 * s, btnH: Float = 30 * s
+        statusCloseRect = CGRect(x: CGFloat(px + pw * 0.5 - btnW * 0.5), y: CGFloat(py + 18 * s), width: CGFloat(btnW), height: CGFloat(btnH))
+        h.rect(x: Float(statusCloseRect.minX), y: Float(statusCloseRect.minY), w: btnW, h: btnH,
+               color: isMicro ? RGBA(0.12, 0.20, 0.24, 0.95) : RGBA(0.10, 0.16, 0.28, 0.92))
+        h.text("CLOSE (ESC / SPACE)", x: Float(statusCloseRect.midX), y: Float(statusCloseRect.midY) - 6 * s,
+               size: 12 * s, style: isMicro ? .mono : .body, align: .center, color: titleCol)
     }
 
     private func drawStatusBanner(_ text: String, into h: inout SpriteBatch, W: Float, a: CGRect, s: Float) {

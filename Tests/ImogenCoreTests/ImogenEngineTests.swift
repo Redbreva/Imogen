@@ -175,4 +175,32 @@ final class ImogenEngineTests: XCTestCase {
         XCTAssertEqual(MorphWheelHelper.commitOnRelease(selection: .monkey, currentForm: .wizard, availableForms: formsNoDuck), .monkey)
         XCTAssertEqual(MorphWheelHelper.commitOnRelease(selection: .duck, currentForm: .wizard, availableForms: [.wizard, .cat, .monkey, .duck]), .duck)
     }
+
+    func testSaveCheckpointAndAll16BBCPasswordsResolveCorrectly() {
+        XCTAssertEqual(ImogenEngine.bbcPasswords.count, 16)
+        for entry in ImogenEngine.bbcPasswords {
+            XCTAssertEqual(ImogenEngine.levelNumber(forPassword: entry.code), entry.levelNumber)
+            XCTAssertEqual(ImogenEngine.levelNumber(forPassword: entry.password), entry.levelNumber)
+            XCTAssertEqual(ImogenEngine.levelNumber(forPassword: entry.password.lowercased()), entry.levelNumber)
+            XCTAssertEqual(ImogenEngine.levelNumber(forPassword: "\(entry.levelNumber)"), entry.levelNumber)
+        }
+        XCTAssertEqual(ImogenEngine.levelNumber(forPassword: "baboonacy"), 12)
+        XCTAssertEqual(ImogenEngine.levelNumber(forPassword: "fireworks"), 15)
+        XCTAssertNil(ImogenEngine.levelNumber(forPassword: "NONEXISTENT"))
+
+        let tmp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent(UUID().uuidString)
+        let store1 = ProgressStore(directory: tmp)
+        let engine1 = ImogenEngine(progress: store1)
+        engine1.jumpToLevel(4, playingImmediately: true)
+        engine1.update(dt: 1.0 / 60.0, input: InputState(morphTo: .cat))
+        XCTAssertEqual(engine1.changesRemaining, 149)
+        engine1.saveCheckpoint()
+
+        let store2 = ProgressStore(directory: tmp)
+        let engine2 = ImogenEngine(progress: store2)
+        XCTAssertTrue(store2.hasSavedCheckpoint)
+        XCTAssertTrue(engine2.loadCheckpoint())
+        XCTAssertEqual(engine2.currentLevelDef.number, 4)
+        XCTAssertEqual(engine2.changesRemaining, 149)
+    }
 }
