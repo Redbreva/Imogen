@@ -279,7 +279,41 @@ final class GameScene {
         showPasswordPrompt = false
         showStatusOverlay = false
     }
+    func debugShowHint() {
+        showHint = true
+        engine.setHintStatus()
+    }
     func debugClearEffects() { effects.reset() }
+
+    private func toggleHintBanner() {
+        let isHintVisible = showHint && engine.statusBannerTimer > 0 && engine.statusBannerText.hasPrefix("[")
+        if isHintVisible {
+            showHint = false
+            engine.clearStatusBanner()
+        } else {
+            showHint = true
+            engine.setHintStatus()
+        }
+        audio.menuMove()
+    }
+
+    private func wrapText(_ text: String, maxWidth: Float, size: Float, style: FontStyle, batch: SpriteBatch) -> [String] {
+        let words = text.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        guard !words.isEmpty else { return [] }
+        var lines: [String] = []
+        var current = ""
+        for word in words {
+            let candidate = current.isEmpty ? word : "\(current) \(word)"
+            if current.isEmpty || batch.textWidth(candidate, size: size, style: style) <= maxWidth {
+                current = candidate
+            } else {
+                lines.append(current)
+                current = word
+            }
+        }
+        if !current.isEmpty { lines.append(current) }
+        return lines
+    }
 
     // MARK: - Frame Update
 
@@ -296,8 +330,7 @@ final class GameScene {
             if input.wasPressed(InputManager.K.f) { host?.toggleFullScreen() }
             if !showInstructions && !showStatusOverlay && isPlayingPhase {
                 if input.wasPressed(InputManager.K.h) {
-                    showHint.toggle()
-                    if showHint { engine.setHintStatus() }
+                    toggleHintBanner()
                 }
                 if input.wasPressed(InputManager.K.f5) { triggerSaveIcon() }
                 if input.wasPressed(InputManager.K.f9) { triggerLoadCheckpoint() }
@@ -330,8 +363,7 @@ final class GameScene {
         let sceneActs = input.consumeSceneActions()
         if sceneActs.cycleDisplay { cycleDisplayMode() }
         if sceneActs.toggleHint && isPlayingPhase {
-            showHint.toggle()
-            if showHint { engine.setHintStatus() }
+            toggleHintBanner()
         }
 
         effects.update(dt: Float(clamped))
@@ -1494,11 +1526,36 @@ final class GameScene {
                      w: 7 * pxScale, h: 7 * pxScale, lit: false)
         }
 
-        // Quiet chamber subtitle at very bottom bezel below cyan arena
+        // Quiet chamber subtitle at very bottom bezel, or clean word-wrapped Mode 4/7 box for longer hints
         _ = W
-        if engine.statusBannerTimer > 0 {
-            h.text(engine.statusBannerText, x: Float(a.midX), y: max(6, Float(a.minY) * 0.5 - 4),
-                   size: 11 * pxScale, style: .mono, align: .center, color: RGBA(1.0, 0.98, 0.22, 1))
+        if engine.statusBannerTimer > 0 && !engine.statusBannerText.isEmpty {
+            let msg = engine.statusBannerText
+            let titleSz = max(12, min(18, 9.5 * pxScale))
+            if h.textWidth(msg, size: titleSz, style: .mono) <= Float(a.width) * 0.90 && !msg.hasPrefix("[") {
+                h.text(msg, x: Float(a.midX), y: max(6, Float(a.minY) * 0.5 - 4),
+                       size: titleSz, style: .mono, align: .center, color: RGBA(1.0, 0.98, 0.22, 1))
+            } else {
+                let sz = max(11.5, min(15, 5.4 * pxScale))
+                let maxLineW = Float(a.width) * 0.86
+                let wrapped = wrapText(msg, maxWidth: maxLineW, size: sz, style: .mono, batch: h)
+                let lineH = sz * 1.42
+                let maxActualW = wrapped.map { h.textWidth($0, size: sz, style: .mono) }.max() ?? 120
+                let bw = min(Float(a.width) * 0.94, max(240, maxActualW + 34))
+                let bh = Float(wrapped.count) * lineH + 18
+                let bx = Float(a.midX) - bw * 0.5
+                let by = Float(a.minY) + 14
+                h.rect(x: bx, y: by, w: bw, h: bh, color: RGBA(0, 0, 0, 0.94))
+                let borderC = RGBA(0.35, 0.96, 1.0, 1)
+                h.rect(x: bx, y: by + bh - 2, w: bw, h: 2, color: borderC)
+                h.rect(x: bx, y: by, w: bw, h: 2, color: borderC)
+                h.rect(x: bx, y: by, w: 2, h: bh, color: borderC)
+                h.rect(x: bx + bw - 2, y: by, w: 2, h: bh, color: borderC)
+                let firstBaseline = by + bh - 12 - sz * 0.85
+                for (i, line) in wrapped.enumerated() {
+                    h.text(line, x: Float(a.midX), y: firstBaseline - Float(i) * lineH,
+                           size: sz, style: .mono, align: .center, color: RGBA(1.0, 0.98, 0.22, 1))
+                }
+            }
         }
     }
 
@@ -1605,11 +1662,14 @@ final class GameScene {
         h.text("CHAMBER STATUS (!)", x: px + pw * 0.5, y: py + ph - 40 * s, size: 22 * s,
                style: isMicro ? .mono : .display, align: .center, color: titleCol)
         h.text("CURRENT: \(curEntry.code) - \(engine.currentLevelDef.title)   |   CHANGES LEFT: \(engine.changesRemaining)   |   CLEARED: \(engine.progress.data.clearedLevels.count)/16",
-               x: px + pw * 0.5, y: py + ph - 68 * s, size: 12 * s, style: .mono, align: .center, color: cyanCol)
-        h.text("HINT: \(engine.currentLevelDef.hint)", x: px + pw * 0.5, y: py + ph - 94 * s,
-               size: 12 * s, style: .body, align: .center, color: greenCol)
+               x: px + pw * 0.5, y: py + ph - 66 * s, size: 12 * s, style: .mono, align: .center, color: cyanCol)
+        let hintLines = wrapText("HINT: \(engine.currentLevelDef.hint)", maxWidth: pw - 76 * s, size: 12 * s, style: .body, batch: h).prefix(2)
+        for (i, line) in hintLines.enumerated() {
+            h.text(line, x: px + pw * 0.5, y: py + ph - (86 + Float(i) * 16) * s,
+                   size: 12 * s, style: .body, align: .center, color: greenCol)
+        }
 
-        h.rect(x: px + 34 * s, y: py + ph - 110 * s, w: pw - 68 * s, h: 1.5, color: borderCol)
+        h.rect(x: px + 34 * s, y: py + ph - 114 * s, w: pw - 68 * s, h: 1.5, color: borderCol)
 
         let listTop = py + ph - 142 * s
         let colW = (pw - 88 * s) * 0.5
@@ -1637,12 +1697,29 @@ final class GameScene {
     }
 
     private func drawStatusBanner(_ text: String, into h: inout SpriteBatch, W: Float, a: CGRect, s: Float) {
-        let y = Float(a.minY) + 30 * s
         let alpha = Float(min(1.0, engine.statusBannerTimer * 2.2))
-        let bw = min(Float(a.width) * 0.92, max(320 * s, h.textWidth(text, size: 13 * s, style: .body) + 48 * s))
-        h.rect(x: W * 0.5 - bw * 0.5, y: y - 16 * s, w: bw, h: 32 * s, color: RGBA(0.02, 0.03, 0.06, 0.84 * alpha))
-        h.text(text, x: W * 0.5, y: y - 5 * s, size: 12.5 * s, style: .body, align: .center,
-               color: color(0.96, 0.90, 0.65, alpha))
+        let sz = 13.5 * s
+        let maxTextW = Float(a.width) * 0.86
+        let lines = wrapText(text, maxWidth: maxTextW, size: sz, style: .body, batch: h)
+        let lineH = 19 * s
+        let widest = lines.map { h.textWidth($0, size: sz, style: .body) }.max() ?? 160 * s
+        let bw = min(Float(a.width) * 0.92, max(280 * s, widest + 44 * s))
+        let bh = max(34 * s, Float(lines.count) * lineH + 18 * s)
+        let bx = W * 0.5 - bw * 0.5
+        let by = Float(a.minY) + 16 * s
+
+        h.rect(x: bx, y: by, w: bw, h: bh, color: RGBA(0.02, 0.03, 0.07, 0.92 * alpha))
+        let goldBorder = RGBA(0.85, 0.72, 0.36, 0.75 * alpha)
+        h.rect(x: bx, y: by + bh - 1.5, w: bw, h: 1.5, color: goldBorder)
+        h.rect(x: bx, y: by, w: bw, h: 1.5, color: goldBorder)
+        h.rect(x: bx, y: by, w: 1.5, h: bh, color: goldBorder)
+        h.rect(x: bx + bw - 1.5, y: by, w: 1.5, h: bh, color: goldBorder)
+
+        let firstBaseline = by + bh - 12 * s - sz * 0.85
+        for (i, line) in lines.enumerated() {
+            h.text(line, x: W * 0.5, y: firstBaseline - Float(i) * lineH, size: sz, style: .body, align: .center,
+                   color: color(0.98, 0.92, 0.68, alpha))
+        }
     }
 
     private func drawMenuPanel(title: String, items: [String], into h: inout SpriteBatch, W: Float, H: Float) {

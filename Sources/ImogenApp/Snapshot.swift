@@ -144,5 +144,16 @@ enum Snapshot {
         scene.debugShowPasswordPrompt(text: "SAXOPHOBIA")
         shoot("15_bbc_password_prompt")
         scene.debugHideOverlays()
+
+        scene.displayMode = .modern
+        scene.engine.jumpToLevel(1, playingImmediately: true)
+        scene.debugShowHint()
+        shoot("16_hint_hd")
+
+        scene.displayMode = .micro
+        scene.engine.jumpToLevel(1, playingImmediately: true)
+        scene.debugShowHint()
+        shoot("17_hint_bbc")
+        scene.debugHideOverlays()
     }
 }

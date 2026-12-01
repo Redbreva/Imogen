@@ -120,7 +120,12 @@ public final class ImogenEngine {
 
     public func setHintStatus() {
         let entry = Self.passwordEntry(forLevel: currentLevelDef.number)
-        setStatus("[\(entry.code): \(entry.password)] \(currentLevelDef.hint)", duration: 5.5)
+        setStatus("[\(entry.code): \(entry.password)] \(currentLevelDef.hint)", duration: 8.0)
+    }
+
+    public func clearStatusBanner() {
+        statusBannerText = ""
+        statusBannerTimer = 0
     }
 
     public func setStatusBanner(_ msg: String, duration: Double = 3.2) {
