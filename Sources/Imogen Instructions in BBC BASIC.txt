@@ -1,0 +1,82 @@
+10REM     Imogen (Disc version)
+    20REM
+    30REM  Written by Michael St Aubyn
+    40REM     (C) Micro Power 1986
+    50REM
+    60*FX200,3
+    70IFPAGE<>&1900PRINT"Wrong page":END
+    80MODE7:VDU23;8202;0;0;0;
+    90PRINT"             IMOGEN"
+   100PRINT"             IMOGEN"
+   110PRINT:PRINT"Character":PRINT"Controls:      Z - left motion"
+   120PRINTSPC17"X - right motion"
+   130PRINTSPC11" RETURN - action"
+   140PRINT"Icon":PRINT"Controls:    [/] - pointer left/right"
+   150PRINTSPC12"SPACE - select"
+   160PRINT'"'IMOGEN' is an animated adventure game  on disc. There are sixteen sections,   each loaded into memory as required."
+   170PRINT"   Each section contains a number of     puzzles based on a particular theme."
+   180PRINT"  It is not possible to be killed off   although the number of times you can    change character has been limited."
+   190PRINT:PRINT" Press the <SPACE BAR> to continue    or <RETURN> to read the instructions"':*FX15 
+   200PRINT"    Copyright (C) Micro Power 1986"
+   210REPEAT A=GET:UNTILA=32ORA=13ORA=80:IFA=80THENGOTO790
+   220IFA=32THEN VDU26,12:CALL&3900
+   230VDU28,0,23,39,3:CLS:*FX15
+   240PRINT" When the townspeople of Egmain were     besieged by a monstrous fire-breathing  dragon they called for the assistance   of Imogen, a local wizard with powers   of metamorphosis. Responding to their"
+   250PRINT" pleas, he transformed himself into a    dragon even more powerful than the real one. The monster was quickly destroyed, but the strain of the transformation"
+   260PRINT" was so great that when Imogen returned  to his normal state, his mind snapped.  He forgot his friendship to the towns-  people and used his power to destroy    their crops, burn their houses and fill";
+   270PRINT" the sky with black clouds so that the   town was in permanent night.            After a few weeks of this a spokesman   set forth to seek the advice of the     greatest and wisest wizard in the land."
+   280PRINT" Press the <SPACE BAR> to continue.";
+   290REPEATUNTILGET=32:VDU28,0,22,39,3:CLS:*FX15
+   300PRINT" When the Great Wizard had heard the     story he said ¢The insanity will pass,  but until that time he must be          imprisoned. I shall design a cave to    hold him and your craftsmen will"
+   310PRINT" construct it in the mountain that       overlooks the town.¢ ¢How will we know  when to release him?¢ asked the spokes- man. ¢He will free himself when the     time is right. I shall provide the"
+   320PRINT" spell for his release and split it in   twain four times. The sixteen pieces    will then be placed within the cavern   and the route to each guarded by a test of stamina and intelligence. Only when"
+   330PRINT" he is fully recovered will he be able   to retrieve the entire spell and set    himself free.¢ So Imogen was secured,   ready to begin his quest for freedom."
+   340REPEATUNTILGET=32:CLS:*FX15
+   350PRINT"GAME OBJECTIVE"'
+   360PRINT" The objective is to assemble all        sixteen spell fragments by solving the  puzzles in each section of the game.    The completed spell can then be         activated to escape from the cavern."
+   370PRINT" As a wizard, you can hold and use       objects discovered in the caves, and    also transform yourself into different  creatures - a monkey to climb ropes and trees, and a cat to leap rocks and wide";
+   380PRINT" chasms. It is possible to swap between  these characters at any stage."
+   390PRINT" There are two ways to enter a new       section. One is to find and use the     spell fragment in the previous section, the other is to type a password which   will transport you to your destination.";
+   400REPEATUNTILGET=32:CLS:*FX15
+   410PRINT"CONTROLLING THE CHARACTERS"'
+   420PRINT"Wizard:Walk left and right using the   motion keys. Press RETURN at the same   time to jump. (RETURN on its own will   have no effect unless you are holding   an object.)"
+   430PRINT
+   440PRINT"Monkey:Same as the wizard except you   can jump on the spot by just pressing   RETURN. Also the monkey can use the     ropes - press RETURN alone to climb up, release to slide down. To hold your"
+   450PRINT" position press RETURN and either or     both of the motion keys, and to jump    off press only the motion key for the   direction you are facing. (You cannot   turn round on a rope, nor can you       jump off backwards.)"
+   460REPEATUNTILGET=32:CLS:*FX15
+   470PRINT"Cat:Same as the wizard except the      height and range of the leap are        greater. The distance covered by the    cat while jumping is increased by       holding down the motion key during      flight."
+   480PRINT" You can walk almost halfway over the    edge of a platform before starting to   slip - useful to know when attempting   to cross wide gaps as you can delay     the leap until the last moment."
+   490PRINT" When jumping onto a ledge keep the      motion key pressed so that you start    walking as soon as you touch ground -   this minimises your chances of          slipping backwards."
+   500PRINT" If you fail to reach a platform when    jumping from a rope, try again from     a higher point."
+   510REPEATUNTILGET=32:CLS:*FX15
+   520PRINT"USING THE ICONS"'
+   530PRINT" All aspects of the game other than      the motion of the main character are    controlled via Icons at the top of the  screen. To use a particular Icon, move  the pointer over the top and press      the space bar."
+   540PRINT
+   550PRINT"Disc:Used for saving and loading game  positions. Follow the prompts in the    window that appears at the top of the   screen. When asked to ¢Enter filename¢, type up to seven characters and press"
+   560PRINT" RETURN. Use DELETE to correct mistakes  or press the space bar to abandon the   operation. A separate formatted disc    is needed for the files as the game     disc is write-protected."
+   570REPEATUNTILGET=32:CLS:*FX15
+   580PRINT"Sound:Toggles the sound effects.       A dot is present in the top left corner of the Icon if the sound is on."
+   590PRINT
+   600PRINT"Question mark:Selecting this Icon will cause a window to appear, along with a  prompt to ¢Enter password¢. Type in the password of the section you wish to     visit and press RETURN. Use DELETE to"
+   610PRINT" correct mistakes or press the space bar to abandon the entry altogether."
+   620PRINT
+   630PRINT"Exclamation mark:Gives information     about your current situation. Press the space bar once to find the password of  the section you are in. A second press  of the space bar will reveal a list of"
+   640PRINT" all sixteen sections indicating those   that have already been completed."
+   650REPEATUNTILGET=32:CLS:*FX15
+   660PRINT"Character Icons:These three Icons      (Cat/Monkey/Wizard) are used to control the wizard's power of metamorphosis.    To change into a cat for example, move  the pointer to the cat Icon and press   the space bar."
+   670PRINT
+   680PRINT"Object Icons:During the game you will  come across various objects that can be held and used. To pick one up simply    touch it - it will vanish and its Icon  will appear at the top of the screen."
+   690PRINT" It can then be held by changing into    the wizard, moving the pointer over the object Icon and pressing the space bar.";
+   700PRINT" The object will appear in the wizard's  hand and can then be used by pressing   RETURN, provided the wizard is not      moving at the time."
+   710REPEATUNTILGET=32:CLS:*FX15
+   720PRINT" What happens next depends on the nature of the object. It may fly into the air, burst into flames or do something quite different or nothing at all."
+   730PRINT" You can walk and jump as normal while   holding an object, but if you need to   remove it from the wizard's hand, you   can do so by selecting the object Icon  a second time or by selecting the       wizard Icon."
+   740PRINT" The spell fragments are objects like    any other, except that when you use one you will be transported to the next     section of the game. This in fact is    the only way to reach sections for"
+   750PRINT" which the password is unknown."
+   760PRINT" If you have collected all sixteen       fragments, you can activate the entire  spell by using any one of them."
+   770REPEATUNTILGET=32:VDU28,0,24,39,2:CLS:GOTO110
+   780DEFPROCPD(A$)FORI%=0TO1:VDU&9D81;&8D83;:PRINTSPC(16-LENA$DIV2)A$:NEXT:ENDPROC
+   790VDU28,0,23,39,3:CLS:PRINTTAB(14)"Passwords:":*FX15
+   800PRINT'SPC17"A - BALLOONACY"'SPC17"B - DRIPPING-STUFF"'SPC17"C - SEE-SWORD"'SPC17"D - GNU-PROBLEM"'SPC17"E - WHIP-IT"'SPC17"F - SAXOPHOBIA"'SPC17"G - DOWN-AND-OUT"'SPC17"H - FOLLOW-ME"'SPC17"I - DUCK-EGG-BLUES"'SPC17"J - PAVLOV-WAS-HERE"
+   810PRINTSPC17"K - TENDER-HOOKS"'SPC17"L - BABBOONACY"'SPC17"M - APPLESOURCE"'SPC17"N - HAMSTER-JAM"'SPC17"O - FIRE-WORKS"'SPC17"P - TIME-FLIES"'SPC6"ABANDON GAME - QUIT":PRINT'" Press the <SPACE BAR> to continue.";
+   820REPEATUNTILGET=32:VDU28,0,24,39,2:CLS:GOTO110

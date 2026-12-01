@@ -700,66 +700,97 @@ def main() -> None:
     hires_albedo["doorWood"], hires_normal["doorWood"] = render_iron_or_wood_door("wood", 44, 128)
     hires_albedo["doorIron"], hires_normal["doorIron"] = render_iron_or_wood_door("iron", 44, 128)
 
-    # 3. Layered painted props & inventory objects
+    # 3. PS5-2027 Dark-Fantasy Painterly Props & Inventory Objects
+    #    Loads studio AI cutouts + 4x-supersampled PBR cutouts from reference/art_source/props/
+    props_dir = SRC_DIR / "props"
     prop_specs = [
-        ("spellFragment", (68, 84)),
-        ("portalVortex", (92, 112)),
-        ("wallTorch0", (48, 84)),
-        ("wallTorch1", (48, 84)),
-        ("bowAndArrow", (64, 64)),
-        ("bottleEmpty", (56, 68)),
-        ("bottleWater", (56, 68)),
-        ("bottlePoison", (56, 68)),
-        ("whip", (64, 64)),
-        ("frog", (56, 48)),
-        ("saxophone", (64, 72)),
-        ("taperUnlit", (44, 68)),
-        ("taperLit", (44, 68)),
-        ("bowlEmpty", (64, 48)),
-        ("bowlPowder", (64, 52)),
-        ("revolver", (64, 56)),
-        ("axe", (64, 64)),
-        ("bellHammer", (64, 56)),
-        ("metalRing", (52, 52)),
-        ("apple", (56, 56)),
-        ("tulipBulb", (52, 56)),
-        ("tulipGiant", (68, 96)),
-        ("banana", (60, 52)),
-        ("cannonball", (52, 52)),
-        ("firework", (56, 72)),
-        ("fireworkRocket", (56, 72)),
-        ("pocketWatch", (56, 64)),
-        ("balloonChair", (76, 98)),
-        ("babyObstacle", (68, 76)),
-        ("waterBucket", (64, 68)),
-        ("poisonDrip", (64, 72)),
-        ("vineSmall", (68, 84)),
-        ("vineGrown", (72, 108)),
-        ("dogBowl", (64, 36)),
-        ("signSpeak", (84, 88)),
-        ("signGnu", (96, 76)),
-        ("tntBarrel", (68, 76)),
-        ("powderPile", (68, 42)),
-        ("brazier", (64, 76)),
-        ("bellMounted", (72, 80)),
-        ("magnetBlock", (64, 64)),
-        ("hookEmpty", (56, 68)),
-        ("hookRing", (56, 68)),
-        ("appleTree", (112, 144)),
-        ("hamsterRunner", (60, 48)),
-        ("hangingWeight", (64, 72)),
-        ("tulipPlot", (76, 44)),
-        ("eggRelic", (56, 68)),
-        ("fuseSocket", (68, 48)),
-        ("clockMechanism", (68, 76)),
-        ("seesawCatapult", (160, 56)),
-        ("arrowShot", (48, 20)),
-        ("bulletShot", (24, 24)),
+        ("spellFragment", (76, 128)),
+        ("portalVortex", (120, 148)),
+        ("wallTorch0", (64, 112)),
+        ("wallTorch1", (64, 112)),
+        ("bowAndArrow", (96, 96)),
+        ("bottleEmpty", (80, 112)),
+        ("bottleWater", (80, 112)),
+        ("bottlePoison", (80, 112)),
+        ("whip", (96, 96)),
+        ("frog", (92, 82)),
+        ("saxophone", (96, 110)),
+        ("taperUnlit", (68, 116)),
+        ("taperLit", (68, 124)),
+        ("bowlEmpty", (104, 68)),
+        ("bowlPowder", (104, 82)),
+        ("revolver", (100, 88)),
+        ("axe", (96, 96)),
+        ("bellHammer", (92, 92)),
+        ("metalRing", (84, 84)),
+        ("apple", (84, 84)),
+        ("tulipBulb", (76, 86)),
+        ("tulipGiant", (100, 128)),
+        ("banana", (92, 78)),
+        ("cannonball", (72, 72)),
+        ("firework", (84, 104)),
+        ("fireworkRocket", (84, 104)),
+        ("pocketWatch", (88, 102)),
+        ("balloonChair", (74, 168)),
+        ("babyObstacle", (108, 108)),
+        ("waterBucket", (92, 92)),
+        ("poisonDrip", (92, 92)),
+        ("vineSmall", (92, 120)),
+        ("vineGrown", (96, 144)),
+        ("dogBowl", (96, 54)),
+        ("signSpeak", (104, 104)),
+        ("signGnu", (112, 108)),
+        ("tntBarrel", (92, 104)),
+        ("powderPile", (96, 58)),
+        ("brazier", (88, 102)),
+        ("bellMounted", (96, 112)),
+        ("magnetBlock", (90, 90)),
+        ("hookEmpty", (78, 92)),
+        ("hookRing", (78, 92)),
+        ("appleTree", (148, 152)),
+        ("hamsterRunner", (92, 74)),
+        ("hangingWeight", (92, 104)),
+        ("tulipPlot", (100, 72)),
+        ("eggRelic", (84, 112)),
+        ("fuseSocket", (92, 56)),
+        ("clockMechanism", (100, 100)),
+        ("seesawCatapult", (168, 60)),
+        ("arrowShot", (76, 32)),
+        ("bulletShot", (36, 36)),
     ]
     for k, sz in prop_specs:
-        alb, nrm = paint_layered_prop(k, sz[0], sz[1])
+        src_p = props_dir / f"{k}.png"
+        if src_p.exists():
+            raw_im = Image.open(src_p).convert("RGBA")
+            sc = min(sz[0] / raw_im.width, sz[1] / raw_im.height)
+            nw, nh = max(1, int(round(raw_im.width * sc))), max(1, int(round(raw_im.height * sc)))
+            alb = Image.new("RGBA", sz, (0, 0, 0, 0))
+            alb.alpha_composite(raw_im.resize((nw, nh), Image.Resampling.LANCZOS), ((sz[0] - nw) // 2, sz[1] - nh))
+            nrm = albedo_to_normal_map(alb, strength=2.6)
+        else:
+            alb, nrm = paint_layered_prop(k, sz[0], sz[1])
         hires_albedo[k] = alb
         hires_normal[k] = nrm
+
+    # Also build dedicated PS5 Prop contact sheet for full visual QA
+    p_keys = [k for k, _ in prop_specs]
+    p_cols = 8
+    pcw, pch = 136, 154
+    p_rows = (len(p_keys) + p_cols - 1) // p_cols
+    psheet = Image.new("RGB", (p_cols * pcw + 20, p_rows * pch + 44), (24, 21, 20))
+    pdr = ImageDraw.Draw(psheet)
+    pdr.text((14, 12), f"Imogen PS5 Dark-Fantasy Painterly Props & Items ({len(p_keys)})", fill=(235, 220, 165))
+    for i, k in enumerate(p_keys):
+        r, c = divmod(i, p_cols)
+        x0, y0 = 10 + c * pcw, 40 + r * pch
+        im = hires_albedo[k]
+        sc = min((pcw - 14) / im.width, (pch - 32) / im.height)
+        nw, nh = max(1, int(round(im.width * sc))), max(1, int(round(im.height * sc)))
+        card = Image.new("RGBA", (pcw - 8, pch - 26), (48, 40, 34, 255))
+        card.alpha_composite(im.resize((nw, nh), Image.Resampling.LANCZOS), ((pcw - 8 - nw) // 2, (pch - 26 - nh) // 2))
+        psheet.paste(card.convert("RGB"), (x0 + 4, y0))
+        pdr.text((x0 + 6, y0 + pch - 22), k[:16], fill=(230, 220, 205))
+    psheet.save(ROOT / "reference" / "art_sheet_props.png")
 
     # 4. Pixel-exact 1986 BBC Mode 4 monochrome/cyan/yellow sprites
     bbc_dir = SRC_DIR / "bbc"

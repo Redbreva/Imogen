@@ -660,11 +660,13 @@ final class GameScene {
         switch prop.kind {
         case .balloonChair:
             if prop.state == 0 {
-                b.sprite(isMicro ? "bbc_balloonChair" : "balloonChair", x: wp.x, y: wp.y - (isMicro ? 0 : 8), w: isMicro ? 40 : 52, h: isMicro ? 58 : 66, lit: lit)
+                let bh: Float = isMicro ? 58 : 94
+                let bw: Float = isMicro ? 40 : 42
+                b.sprite(isMicro ? "bbc_balloonChair" : "balloonChair", x: wp.x, y: wp.y + (isMicro ? 0 : 20), w: bw, h: bh, lit: lit)
             }
         case .babyObstacle:
             if prop.state == 0 {
-                b.sprite(isMicro ? "bbc_babyObstacle" : "babyObstacle", x: wp.x, y: wp.y - (isMicro ? 0 : 4), w: isMicro ? 40 : 48, h: isMicro ? 46 : 52, lit: lit)
+                b.sprite(isMicro ? "bbc_babyObstacle" : "babyObstacle", x: wp.x, y: wp.y + (isMicro ? 0 : 4), w: isMicro ? 40 : 48, h: isMicro ? 46 : 52, lit: lit)
             }
         case .waterBucket:
             b.sprite(isMicro ? "bbc_waterBucket" : "waterBucket", x: wp.x, y: wp.y, w: isMicro ? 38 : 42, h: isMicro ? 44 : 44, lit: lit)
@@ -689,7 +691,7 @@ final class GameScene {
             }
         case .tntBarrel:
             if prop.state == 0 {
-                b.sprite(isMicro ? "bbc_tntBarrel" : "tntBarrel", x: wp.x, y: wp.y - (isMicro ? 0 : 4), w: isMicro ? 42 : 44, h: isMicro ? 46 : 50, lit: lit)
+                b.sprite(isMicro ? "bbc_tntBarrel" : "tntBarrel", x: wp.x, y: wp.y + (isMicro ? 0 : 3), w: isMicro ? 42 : 44, h: isMicro ? 46 : 50, lit: lit)
             }
         case .powderPile:
             if prop.state >= 1 {
@@ -705,7 +707,7 @@ final class GameScene {
             b.sprite(isMicro ? (prop.state >= 1 ? "bbc_hookRing" : "bbc_hookEmpty") : (prop.state >= 1 ? "hookRing" : "hookEmpty"),
                      x: wp.x, y: wp.y, w: isMicro ? 26 : 36, h: isMicro ? 34 : 44, lit: lit)
         case .appleTree:
-            b.sprite(isMicro ? "bbc_appleTree" : "appleTree", x: wp.x, y: wp.y - (isMicro ? 0 : 12), w: isMicro ? 64 : 84, h: isMicro ? 82 : 108, lit: lit)
+            b.sprite(isMicro ? "bbc_appleTree" : "appleTree", x: wp.x, y: wp.y + (isMicro ? 0 : 12), w: isMicro ? 64 : 102, h: isMicro ? 82 : 104, lit: lit)
         case .hamsterRunner:
             if prop.state == 0 {
                 b.sprite(isMicro ? "bbc_hamsterRunner" : "hamsterRunner", x: wp.x, y: wp.y, w: (isMicro ? 36 : 42) * flip, h: isMicro ? 28 : 34, lit: lit)
@@ -719,17 +721,17 @@ final class GameScene {
                      x: wp.x, y: prop.state >= 2 ? wp.y + 22 : wp.y,
                      w: 46, h: prop.state >= 2 ? 68 : 28, lit: lit)
         case .baboonKeeper:
-            b.sprite(isMicro ? "bbc_baboon" : "baboonPull", x: wp.x, y: wp.y - (isMicro ? 0 : 4), w: isMicro ? 52 : 66, h: isMicro ? 52 : 64, lit: lit)
+            b.sprite(isMicro ? "bbc_baboon" : "baboonPull", x: wp.x, y: wp.y + (isMicro ? 0 : 6), w: isMicro ? 52 : 66, h: isMicro ? 52 : 64, lit: lit)
         case .seesawCatapult:
             b.sprite(isMicro ? "bbc_seesawCatapult" : "seesawCatapult", x: wp.x, y: wp.y, w: 96, h: 34, lit: lit)
         case .eggRelic:
             if prop.state == 0 {
-                b.sprite(isMicro ? "bbc_eggRelic" : "eggRelic", x: wp.x, y: wp.y, w: isMicro ? 26 : 36, h: isMicro ? 32 : 44, lit: lit, emissive: 0.45, specular: 0.85)
+                b.sprite(isMicro ? "bbc_eggRelic" : "eggRelic", x: wp.x, y: wp.y + (isMicro ? 0 : 5), w: isMicro ? 26 : 36, h: isMicro ? 32 : 44, lit: lit, emissive: 0.45, specular: 0.85)
             }
         case .fuseSocket:
             b.sprite(isMicro ? "bbc_fuseSocket" : (prop.state >= 1 ? "bowlPowder" : "fuseSocket"), x: wp.x, y: wp.y, w: 42, h: 30, lit: lit)
         case .clockMechanism:
-            b.sprite(isMicro ? "bbc_clockMechanism" : "clockMechanism", x: wp.x, y: wp.y - (isMicro ? 0 : 6), w: isMicro ? 56 : 48, h: isMicro ? 58 : 54, lit: lit, specular: 0.75)
+            b.sprite(isMicro ? "bbc_clockMechanism" : "clockMechanism", x: wp.x, y: wp.y + (isMicro ? 0 : 5), w: isMicro ? 56 : 48, h: isMicro ? 58 : 54, lit: lit, specular: 0.75)
         }
     }
 
