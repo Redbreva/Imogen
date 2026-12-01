@@ -275,7 +275,7 @@ final class Renderer {
                 enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: worldCount)
             }
             if hudCount > 0 {
-                enc.setFragmentSamplerState(mipSampler, index: 0)
+                enc.setFragmentSamplerState(isMicro ? nearestClamp : mipSampler, index: 0)
                 enc.setScissorRect(fullScissor)
                 var x = frame.hudXform
                 enc.setVertexBuffer(buffer, offset: MemoryLayout<SpriteInstance>.stride * worldCount, index: 0)

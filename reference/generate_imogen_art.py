@@ -761,37 +761,10 @@ def main() -> None:
         hires_albedo[k] = alb
         hires_normal[k] = nrm
 
-    # 4. Near pixel-perfect 1986 BBC Mode 4 monochrome sprites
-    bbc_specs = [
-        ("bbc_wizard", "wizard", 30, 48),
-        ("bbc_cat", "cat", 34, 22),
-        ("bbc_monkey", "monkey", 28, 34),
-        ("bbc_duck", "duck", 32, 24),
-        ("bbc_stone", "stone", 32, 12),
-        ("bbc_timber", "timber", 32, 12),
-        ("bbc_brick", "brick", 32, 12),
-        ("bbc_rope", "rope", 12, 48),
-        ("bbc_doorWood", "doorWood", 22, 64),
-        ("bbc_doorIron", "doorIron", 22, 64),
-        ("bbc_spell", "spell", 28, 34),
-        ("bbc_portal", "portal", 36, 48),
-        ("bbc_whippet", "whippet", 40, 32),
-        ("bbc_baboon", "baboon", 36, 36),
-        ("bbc_item", "item", 24, 24),
-        ("bbc_bow", "bow", 24, 24),
-        ("bbc_bottle", "bottle", 24, 24),
-        ("bbc_sax", "sax", 24, 24),
-        ("bbc_whip", "whip", 24, 24),
-        ("bbc_frog", "frog", 24, 24),
-        ("bbc_axe", "axe", 24, 24),
-        ("bbc_bell", "bell", 24, 24),
-        ("bbc_gun", "gun", 24, 24),
-        ("bbc_ring", "ring", 24, 24),
-        ("bbc_tnt", "tnt", 24, 24),
-        ("bbc_watch", "watch", 24, 24),
-    ]
-    for k, kind, bw, bh in bbc_specs:
-        bbc_sprites[k] = render_bbc_line_sprite(kind, bw, bh)
+    # 4. Pixel-exact 1986 BBC Mode 4 monochrome/cyan/yellow sprites
+    bbc_dir = SRC_DIR / "bbc"
+    for p in sorted(bbc_dir.glob("*.png")):
+        bbc_sprites[p.stem] = Image.open(p).convert("RGBA")
 
     # Save contact sheets for visual inspection
     keys_preview = [
@@ -818,17 +791,23 @@ def main() -> None:
         dr.text((x0 + 8, y0 + ch - 22), k, fill=(210, 220, 235))
     sheet.save(ROOT / "reference" / "art_sheet_hires.png")
 
-    bbc_sheet = Image.new("RGB", (5 * 140 + 20, 3 * 130 + 40), (0, 0, 0))
+    bbc_keys = sorted(bbc_sprites.keys())
+    bcols = 10
+    brows = (len(bbc_keys) + bcols - 1) // bcols
+    bbc_sheet = Image.new("RGB", (bcols * 102 + 20, brows * 92 + 40), (14, 16, 22))
     bdr = ImageDraw.Draw(bbc_sheet)
-    bdr.text((12, 10), "Imogen 1986 BBC Micro Mode 4 Monochrome Line Sprites", fill=(255, 255, 255))
-    for i, (k, _, _, _) in enumerate(bbc_specs):
-        r, c = divmod(i, 5)
-        x0, y0 = 10 + c * 140, 38 + r * 130
+    bdr.text((12, 10), f"Imogen 1986 BBC Micro Mode 4 Extracted Sprites ({len(bbc_keys)})", fill=(255, 255, 255))
+    for i, k in enumerate(bbc_keys):
+        r, c = divmod(i, bcols)
+        x0, y0 = 10 + c * 102, 34 + r * 92
         im = bbc_sprites[k]
-        sc = min(116 / im.width, 94 / im.height)
-        nw, nh = max(1, int(round(im.width * sc))), max(1, int(round(im.height * sc)))
-        bbc_sheet.paste(im.resize((nw, nh), Image.Resampling.NEAREST), (x0 + (140 - nw) // 2, y0 + (100 - nh) // 2), im.resize((nw, nh), Image.Resampling.NEAREST))
-        bdr.text((x0 + 8, y0 + 104), k, fill=(255, 255, 255))
+        bg_c = (0, 0, 0) if ("_ico_" in k or "_digit_" in k or "pill" in k) else (139, 253, 255)
+        bdr.rectangle([x0 + 2, y0, x0 + 98, y0 + 70], fill=bg_c)
+        sc = max(1, min(3, 60 // max(1, max(im.width, im.height))))
+        nw, nh = im.width * sc, im.height * sc
+        up = im.resize((nw, nh), Image.Resampling.NEAREST)
+        bbc_sheet.paste(up, (x0 + (102 - nw) // 2, y0 + (70 - nh) // 2), up)
+        bdr.text((x0 + 4, y0 + 74), k[:14], fill=(240, 240, 180))
     bbc_sheet.save(ROOT / "reference" / "art_sheet_bbc.png")
 
     # Save PNGs + encode Swift SpriteBankData.swift

@@ -447,9 +447,13 @@ final class GameScene {
     }
 
     private func drawArenaBorder(_ a: CGRect, into h: inout SpriteBatch) {
-        let col = displayMode == .micro ? RGBA(1, 1, 1, 1) : RGBA(0.55, 0.62, 0.76, 0.85)
+        if displayMode == .micro {
+            // In authentic BBC Micro Mode 4 the lattice masonry forms the outer boundary.
+            return
+        }
+        let col = RGBA(0.55, 0.62, 0.76, 0.85)
         let x0 = Float(a.minX), x1 = Float(a.maxX), y0 = Float(a.minY), y1 = Float(a.maxY)
-        let th: Float = displayMode == .micro ? 2.5 : 3.0
+        let th: Float = 3.0
         h.segment("white", from: SIMD2(x0, y0), to: SIMD2(x1, y0), thickness: th, color: col)
         h.segment("white", from: SIMD2(x0, y1), to: SIMD2(x1, y1), thickness: th, color: col)
         h.segment("white", from: SIMD2(x0, y0), to: SIMD2(x0, y1), thickness: th, color: col)
@@ -479,30 +483,72 @@ final class GameScene {
             let r = p.rect
             switch p.style {
             case .stone, .timber, .brick, .breakable:
-                let spr: String = isMicro
-                    ? (p.style == .timber ? "bbc_timber" : (p.style == .brick ? "bbc_brick" : "bbc_stone"))
-                    : (p.style == .timber ? "tileTimber" : (p.style == .brick ? "tileBrick" : (p.style == .breakable ? "breakableFloor" : "tileStone")))
-                if r.width >= r.height {
-                    let tileW = max(24.0, min(64.0, r.width))
-                    let count = max(1, Int((r.width / tileW).rounded()))
-                    let step = r.width / Double(count)
-                    for k in 0..<count {
-                        let wp = w(r.minX + (Double(k) + 0.5) * step, r.midY)
-                        b.sprite(spr, x: wp.x, y: wp.y, w: Float(step + 1), h: Float(r.height), lit: lit, specular: 0.25)
+                if isMicro {
+                    let isPerimeter = p.id.hasSuffix("_floor") || p.id.hasSuffix("_ceiling") ||
+                                      p.id.hasSuffix("_wallL") || p.id.hasSuffix("_wallR") ||
+                                      r.height > r.width
+                    if isPerimeter {
+                        let isVertical = r.height > r.width
+                        let sprName = isVertical ? "bbc_wall_side" : "bbc_wall_lattice"
+                        let tw = isVertical ? 16.0 : 32.0, th = 20.0
+                        let cols = max(1, Int((r.width / tw).rounded(.up)))
+                        let rows = max(1, Int((r.height / th).rounded(.up)))
+                        let cw = r.width / Double(cols), ch = r.height / Double(rows)
+                        for ry in 0..<rows {
+                            for cx in 0..<cols {
+                                let wp = w(r.minX + (Double(cx) + 0.5) * cw, r.minY + (Double(ry) + 0.5) * ch)
+                                b.sprite(sprName, x: wp.x, y: wp.y, w: Float(cw), h: Float(ch), lit: false)
+                            }
+                        }
+                    } else if p.style == .timber {
+                        let count = max(1, Int((r.width / 64.0).rounded()))
+                        let step = r.width / Double(count)
+                        for k in 0..<count {
+                            let wp = w(r.minX + (Double(k) + 0.5) * step, r.midY)
+                            b.sprite("bbc_timber", x: wp.x, y: wp.y, w: Float(step), h: Float(r.height), lit: false)
+                        }
+                    } else {
+                        // Authentic 1986 BBC Mode 4 rounded-endcap stippled horizontal platform (24px = 2x 12px)
+                        let capW = min(24.0, r.width * 0.45)
+                        let midW = max(0.0, r.width - capW * 2.0)
+                        let hDraw: Float = 24
+                        let lp = w(r.minX + capW * 0.5, r.midY)
+                        b.sprite("bbc_plat_left", x: lp.x, y: lp.y, w: Float(capW), h: hDraw, lit: false)
+                        if midW > 1 {
+                            let count = max(1, Int((midW / 32.0).rounded()))
+                            let step = midW / Double(count)
+                            for k in 0..<count {
+                                let mp = w(r.minX + capW + (Double(k) + 0.5) * step, r.midY)
+                                b.sprite("bbc_plat_mid", x: mp.x, y: mp.y, w: Float(step), h: hDraw, lit: false)
+                            }
+                        }
+                        let rp = w(r.maxX - capW * 0.5, r.midY)
+                        b.sprite("bbc_plat_right", x: rp.x, y: rp.y, w: Float(capW), h: hDraw, lit: false)
                     }
                 } else {
-                    let tileH = max(24.0, min(48.0, r.height))
-                    let count = max(1, Int((r.height / tileH).rounded()))
-                    let step = r.height / Double(count)
-                    for k in 0..<count {
-                        let wp = w(r.midX, r.minY + (Double(k) + 0.5) * step)
-                        b.sprite(spr, x: wp.x, y: wp.y, w: Float(r.width), h: Float(step + 1), lit: lit, specular: 0.25)
+                    let spr: String = (p.style == .timber ? "tileTimber" : (p.style == .brick ? "tileBrick" : (p.style == .breakable ? "breakableFloor" : "tileStone")))
+                    if r.width >= r.height {
+                        let tileW = max(24.0, min(64.0, r.width))
+                        let count = max(1, Int((r.width / tileW).rounded()))
+                        let step = r.width / Double(count)
+                        for k in 0..<count {
+                            let wp = w(r.minX + (Double(k) + 0.5) * step, r.midY)
+                            b.sprite(spr, x: wp.x, y: wp.y, w: Float(step + 1), h: Float(r.height), lit: lit, specular: 0.25)
+                        }
+                    } else {
+                        let tileH = max(24.0, min(48.0, r.height))
+                        let count = max(1, Int((r.height / tileH).rounded()))
+                        let step = r.height / Double(count)
+                        for k in 0..<count {
+                            let wp = w(r.midX, r.minY + (Double(k) + 0.5) * step)
+                            b.sprite(spr, x: wp.x, y: wp.y, w: Float(r.width), h: Float(step + 1), lit: lit, specular: 0.25)
+                        }
                     }
                 }
 
             case .trapdoor:
                 let wp = w(r.midX, r.midY)
-                b.sprite(isMicro ? "bbc_timber" : "trapdoorClosed", x: wp.x, y: wp.y, w: Float(r.width), h: Float(r.height), lit: lit)
+                b.sprite(isMicro ? "bbc_trapdoor" : "trapdoorClosed", x: wp.x, y: wp.y, w: Float(r.width), h: Float(r.height), lit: lit)
 
             case .doorWood, .doorIron, .timedGate:
                 let wp = w(r.midX, r.midY)
@@ -513,12 +559,25 @@ final class GameScene {
 
         // Climbing Ropes & Grown Vines
         for rope in engine.ropes where rope.visible {
-            let len = max(16.0, rope.bottomY - rope.topY)
-            let count = max(1, Int((len / 48.0).rounded()))
-            let step = len / Double(count)
-            for k in 0..<count {
-                let wp = w(rope.x, rope.topY + (Double(k) + 0.5) * step)
-                b.sprite(isMicro ? "bbc_rope" : "ropeSegment", x: wp.x, y: wp.y, w: 14, h: Float(step + 2), lit: lit)
+            if isMicro {
+                let rp = w(rope.x, rope.topY + 9)
+                b.sprite("bbc_rope_ring", x: rp.x, y: rp.y, w: 26, h: 18, lit: false)
+                let startY = rope.topY + 18
+                let len = max(8.0, rope.bottomY - startY)
+                let count = max(1, Int((len / 16.0).rounded()))
+                let step = len / Double(count)
+                for k in 0..<count {
+                    let wp = w(rope.x, startY + (Double(k) + 0.5) * step)
+                    b.sprite("bbc_rope_seg", x: wp.x, y: wp.y, w: 12, h: Float(step), lit: false)
+                }
+            } else {
+                let len = max(16.0, rope.bottomY - rope.topY)
+                let count = max(1, Int((len / 48.0).rounded()))
+                let step = len / Double(count)
+                for k in 0..<count {
+                    let wp = w(rope.x, rope.topY + (Double(k) + 0.5) * step)
+                    b.sprite("ropeSegment", x: wp.x, y: wp.y, w: 14, h: Float(step + 2), lit: true)
+                }
             }
         }
 
@@ -529,7 +588,7 @@ final class GameScene {
             b.sprite("dot", x: tp.x, y: tp.y, w: 84, h: 96, color: glow(color(0.35, 0.92, 1.0), glowK))
         }
         b.sprite(isMicro ? "bbc_portal" : "portalVortex", x: tp.x, y: tp.y, w: 46, h: 56,
-                 color: engine.spellCollected ? RGBA(1, 1, 1, 1) : RGBA(0.55, 0.60, 0.72, 0.95),
+                 color: isMicro ? RGBA(1, 1, 1, 1) : (engine.spellCollected ? RGBA(1, 1, 1, 1) : RGBA(0.55, 0.60, 0.72, 0.95)),
                  lit: lit, emissive: engine.spellCollected ? 0.55 : 0.08)
 
         // Spell Fragment Diamond
@@ -539,7 +598,8 @@ final class GameScene {
             if !isMicro {
                 b.sprite("flare", x: sp.x, y: sp.y, w: 54, h: 54, color: glow(color(0.38, 0.92, 1.0), 0.72))
             }
-            b.sprite(isMicro ? "bbc_spell" : "spellFragment", x: sp.x, y: sp.y, w: 30, h: 36, lit: lit, emissive: 0.85, specular: 0.95)
+            b.sprite(isMicro ? "bbc_spell" : "spellFragment", x: sp.x, y: sp.y, w: isMicro ? 26 : 30, h: isMicro ? 26 : 36,
+                     lit: lit, emissive: 0.85, specular: 0.95)
         }
 
         // World Puzzle Props
@@ -554,7 +614,8 @@ final class GameScene {
                 b.sprite("dot", x: wp.x, y: wp.y, w: 38, h: 38, color: glow(color(0.95, 0.84, 0.48), 0.18))
             }
             let spr = isMicro ? bbcSpriteKey(for: item.kind) : item.kind.rawValue
-            b.sprite(spr, x: wp.x, y: wp.y, w: 28, h: 28, lit: lit, specular: 0.55)
+            let sz: Float = isMicro ? 28 : 28
+            b.sprite(spr, x: wp.x, y: wp.y, w: sz, h: sz, lit: lit, specular: 0.55)
         }
 
         // Projectiles
@@ -562,13 +623,14 @@ final class GameScene {
             let wp = w(pr.pos)
             let ang = atan2f(Float(-pr.vel.y), Float(pr.vel.x))
             let spr = switch pr.kind {
-            case .arrow: isMicro ? "bbc_bow" : "arrowShot"
-            case .bullet: isMicro ? "bbc_item" : "bulletShot"
-            case .ring: isMicro ? "bbc_ring" : "metalRing"
-            case .firework: isMicro ? "bbc_item" : "fireworkRocket"
-            case .cannonball: isMicro ? "bbc_item" : "cannonball"
+            case .arrow: isMicro ? "bbc_arrowShot" : "arrowShot"
+            case .bullet: isMicro ? "bbc_bulletShot" : "bulletShot"
+            case .ring: isMicro ? "bbc_metalRing" : "metalRing"
+            case .firework: isMicro ? "bbc_firework" : "fireworkRocket"
+            case .cannonball: isMicro ? "bbc_cannonball" : "cannonball"
             }
-            b.sprite(spr, x: wp.x, y: wp.y, w: pr.kind == .arrow ? 24 : 18, h: pr.kind == .arrow ? 10 : 18,
+            b.sprite(spr, x: wp.x, y: wp.y, w: pr.kind == .arrow ? 24 : (isMicro && pr.kind == .bullet ? 10 : 18),
+                     h: pr.kind == .arrow ? 10 : (isMicro && pr.kind == .bullet ? 10 : 18),
                      rotation: pr.kind == .arrow ? ang : 0, lit: lit, emissive: 0.45)
         }
 
@@ -587,20 +649,7 @@ final class GameScene {
     }
 
     private func bbcSpriteKey(for item: ItemKind) -> String {
-        switch item {
-        case .bowAndArrow: return "bbc_bow"
-        case .bottleEmpty, .bottleWater, .bottlePoison: return "bbc_bottle"
-        case .saxophone: return "bbc_sax"
-        case .whip: return "bbc_whip"
-        case .frog: return "bbc_frog"
-        case .axe: return "bbc_axe"
-        case .bellHammer: return "bbc_bell"
-        case .revolver: return "bbc_gun"
-        case .metalRing: return "bbc_ring"
-        case .bowlEmpty, .bowlPowder: return "bbc_tnt"
-        case .pocketWatch: return "bbc_watch"
-        default: return "bbc_item"
-        }
+        "bbc_\(item.rawValue)"
     }
 
     private func drawProp(_ prop: PropInstance, isMicro: Bool, into b: inout SpriteBatch) {
@@ -610,75 +659,76 @@ final class GameScene {
         switch prop.kind {
         case .balloonChair:
             if prop.state == 0 {
-                b.sprite(isMicro ? "bbc_item" : "balloonChair", x: wp.x, y: wp.y, w: 38, h: 48, lit: lit)
+                b.sprite(isMicro ? "bbc_balloonChair" : "balloonChair", x: wp.x, y: wp.y, w: isMicro ? 38 : 38, h: isMicro ? 56 : 48, lit: lit)
             }
         case .babyObstacle:
             if prop.state == 0 {
-                b.sprite(isMicro ? "bbc_item" : "babyObstacle", x: wp.x, y: wp.y, w: 34, h: 38, lit: lit)
+                b.sprite(isMicro ? "bbc_babyObstacle" : "babyObstacle", x: wp.x, y: wp.y, w: isMicro ? 38 : 34, h: isMicro ? 44 : 38, lit: lit)
             }
         case .waterBucket:
-            b.sprite(isMicro ? "bbc_bottle" : "waterBucket", x: wp.x, y: wp.y, w: 32, h: 34, lit: lit)
+            b.sprite(isMicro ? "bbc_waterBucket" : "waterBucket", x: wp.x, y: wp.y, w: isMicro ? 36 : 32, h: isMicro ? 42 : 34, lit: lit)
         case .poisonDrip:
-            b.sprite(isMicro ? "bbc_bottle" : "poisonDrip", x: wp.x, y: wp.y, w: 32, h: 36, lit: lit, emissive: 0.35)
+            b.sprite(isMicro ? "bbc_poisonDrip" : "poisonDrip", x: wp.x, y: wp.y, w: isMicro ? 28 : 32, h: isMicro ? 24 : 36, lit: lit, emissive: 0.35)
         case .vinePlant:
-            let spr = isMicro ? "bbc_rope" : (prop.state >= 2 ? "vineGrown" : "vineSmall")
+            let spr = isMicro ? (prop.state >= 2 ? "bbc_vineGrown" : "bbc_vineSmall") : (prop.state >= 2 ? "vineGrown" : "vineSmall")
             b.sprite(spr, x: wp.x, y: wp.y, w: 34, h: prop.state >= 2 ? 54 : 40, lit: lit)
         case .dogWhippet:
             if prop.state < 3 {
-                // whippet image naturally faces LEFT, so flip +1 for left, -1 for right
-                let dirW: Float = prop.facing == .left ? 48 : -48
-                b.sprite(isMicro ? "bbc_whippet" : "whippetGuard", x: wp.x, y: wp.y, w: dirW, h: 40, lit: lit)
+                // whippet image & bbc_whippet both naturally face LEFT
+                let dirW: Float = prop.facing == .left ? (isMicro ? 54 : 48) : (isMicro ? -54 : -48)
+                b.sprite(isMicro ? "bbc_whippet" : "whippetGuard", x: wp.x, y: wp.y, w: dirW, h: isMicro ? 40 : 40, lit: lit)
             }
         case .dogBowl:
-            b.sprite(isMicro ? "bbc_item" : "dogBowl", x: wp.x, y: wp.y, w: 32, h: 18, lit: lit)
+            b.sprite(isMicro ? "bbc_dogBowl" : "dogBowl", x: wp.x, y: wp.y, w: 30, h: 18, lit: lit)
         case .signSpeak:
-            b.sprite(isMicro ? "bbc_item" : "signSpeak", x: wp.x, y: wp.y, w: 42, h: 44, lit: lit)
+            b.sprite(isMicro ? "bbc_signSpeak" : "signSpeak", x: wp.x, y: wp.y, w: isMicro ? 46 : 42, h: isMicro ? 36 : 44, lit: lit)
         case .signGnu:
             if prop.state == 0 {
-                b.sprite(isMicro ? "bbc_item" : "signGnu", x: wp.x, y: wp.y, w: 48, h: 38, lit: lit)
+                b.sprite(isMicro ? "bbc_signGnu" : "signGnu", x: wp.x, y: wp.y, w: isMicro ? 56 : 48, h: isMicro ? 52 : 38, lit: lit)
             }
         case .tntBarrel:
             if prop.state == 0 {
-                b.sprite(isMicro ? "bbc_tnt" : "tntBarrel", x: wp.x, y: wp.y, w: 34, h: 38, lit: lit)
+                b.sprite(isMicro ? "bbc_tntBarrel" : "tntBarrel", x: wp.x, y: wp.y, w: isMicro ? 40 : 34, h: isMicro ? 44 : 38, lit: lit)
             }
         case .powderPile:
             if prop.state >= 1 {
-                b.sprite(isMicro ? "bbc_tnt" : "powderPile", x: wp.x, y: wp.y, w: 34, h: 20, lit: lit)
+                b.sprite(isMicro ? "bbc_powderPile" : "powderPile", x: wp.x, y: wp.y, w: 34, h: 20, lit: lit)
             }
         case .brazier:
-            b.sprite(isMicro ? "bbc_item" : "brazier", x: wp.x, y: wp.y, w: 32, h: 38, lit: lit, emissive: 0.75)
+            b.sprite(isMicro ? "bbc_brazier" : "brazier", x: wp.x, y: wp.y, w: 30, h: 36, lit: lit, emissive: 0.75)
         case .bellMounted:
-            b.sprite(isMicro ? "bbc_bell" : "bellMounted", x: wp.x, y: wp.y, w: 36, h: 40, lit: lit, specular: 0.8)
+            b.sprite(isMicro ? "bbc_bellMounted" : "bellMounted", x: wp.x, y: wp.y, w: 36, h: 40, lit: lit, specular: 0.8)
         case .magnetBlock:
-            b.sprite(isMicro ? "bbc_item" : "magnetBlock", x: wp.x, y: wp.y, w: 32, h: 32, lit: lit)
+            b.sprite(isMicro ? "bbc_magnetBlock" : "magnetBlock", x: wp.x, y: wp.y, w: 30, h: 24, lit: lit)
         case .hookSlot:
-            b.sprite(isMicro ? "bbc_ring" : (prop.state >= 1 ? "hookRing" : "hookEmpty"), x: wp.x, y: wp.y, w: 28, h: 34, lit: lit)
+            b.sprite(isMicro ? (prop.state >= 1 ? "bbc_hookRing" : "bbc_hookEmpty") : (prop.state >= 1 ? "hookRing" : "hookEmpty"),
+                     x: wp.x, y: wp.y, w: isMicro ? 24 : 28, h: isMicro ? 32 : 34, lit: lit)
         case .appleTree:
-            b.sprite(isMicro ? "bbc_timber" : "appleTree", x: wp.x, y: wp.y, w: 56, h: 72, lit: lit)
+            b.sprite(isMicro ? "bbc_appleTree" : "appleTree", x: wp.x, y: wp.y, w: 56, h: 72, lit: lit)
         case .hamsterRunner:
             if prop.state == 0 {
-                b.sprite(isMicro ? "bbc_item" : "hamsterRunner", x: wp.x, y: wp.y, w: 30 * flip, h: 24, lit: lit)
+                b.sprite(isMicro ? "bbc_hamsterRunner" : "hamsterRunner", x: wp.x, y: wp.y, w: (isMicro ? 34 : 30) * flip, h: isMicro ? 26 : 24, lit: lit)
             }
         case .hangingWeight:
             if prop.state != 3 {
-                b.sprite(isMicro ? "bbc_item" : "hangingWeight", x: wp.x, y: wp.y, w: 32, h: 36, lit: lit, specular: 0.65)
+                b.sprite(isMicro ? "bbc_hangingWeight" : "hangingWeight", x: wp.x, y: wp.y, w: isMicro ? 42 : 32, h: isMicro ? 40 : 36, lit: lit, specular: 0.65)
             }
         case .tulipPlot:
-            b.sprite(isMicro ? "bbc_item" : (prop.state >= 2 ? "tulipGiant" : "tulipPlot"),
+            b.sprite(isMicro ? (prop.state >= 2 ? "bbc_vineGrown" : "bbc_tulipPlot") : (prop.state >= 2 ? "tulipGiant" : "tulipPlot"),
                      x: wp.x, y: prop.state >= 2 ? wp.y + 18 : wp.y,
                      w: 36, h: prop.state >= 2 ? 52 : 22, lit: lit)
         case .baboonKeeper:
             b.sprite(isMicro ? "bbc_baboon" : "baboonPull", x: wp.x, y: wp.y, w: 46, h: 46, lit: lit)
         case .seesawCatapult:
-            b.sprite(isMicro ? "bbc_timber" : "seesawCatapult", x: wp.x, y: wp.y, w: 80, h: 28, lit: lit)
+            b.sprite(isMicro ? "bbc_seesawCatapult" : "seesawCatapult", x: wp.x, y: wp.y, w: 80, h: 28, lit: lit)
         case .eggRelic:
             if prop.state == 0 {
-                b.sprite(isMicro ? "bbc_spell" : "eggRelic", x: wp.x, y: wp.y, w: 28, h: 34, lit: lit, emissive: 0.45, specular: 0.85)
+                b.sprite(isMicro ? "bbc_eggRelic" : "eggRelic", x: wp.x, y: wp.y, w: isMicro ? 22 : 28, h: isMicro ? 28 : 34, lit: lit, emissive: 0.45, specular: 0.85)
             }
         case .fuseSocket:
-            b.sprite(isMicro ? "bbc_tnt" : (prop.state >= 1 ? "bowlPowder" : "fuseSocket"), x: wp.x, y: wp.y, w: 34, h: 24, lit: lit)
+            b.sprite(isMicro ? "bbc_fuseSocket" : (prop.state >= 1 ? "bowlPowder" : "fuseSocket"), x: wp.x, y: wp.y, w: 34, h: 24, lit: lit)
         case .clockMechanism:
-            b.sprite(isMicro ? "bbc_watch" : "clockMechanism", x: wp.x, y: wp.y, w: 34, h: 38, lit: lit, specular: 0.75)
+            b.sprite(isMicro ? "bbc_clockMechanism" : "clockMechanism", x: wp.x, y: wp.y, w: isMicro ? 52 : 34, h: isMicro ? 54 : 38, lit: lit, specular: 0.75)
         }
     }
 
@@ -693,10 +743,17 @@ final class GameScene {
         let spr: String
         switch p.form {
         case .wizard:
-            drawW = 36 * facingSign
-            drawH = 54
+            drawW = (isMicro ? 38 : 36) * facingSign
+            drawH = isMicro ? 56 : 54
             if isMicro {
-                spr = "bbc_wizard"
+                if p.castTimer > 0 {
+                    spr = "bbc_wizard_cast"
+                } else if abs(p.vel.x) > 8 {
+                    let f = Int(p.walkCycle) % 4
+                    spr = "bbc_wizard_walk\(f)"
+                } else {
+                    spr = "bbc_wizard_idle"
+                }
             } else if p.castTimer > 0 {
                 spr = "wizardCast"
             } else if !p.onGround {
@@ -709,10 +766,17 @@ final class GameScene {
             }
 
         case .cat:
-            drawW = 42 * facingSign
-            drawH = 32
+            drawW = (isMicro ? 52 : 42) * facingSign
+            drawH = isMicro ? 38 : 32
             if isMicro {
-                spr = "bbc_cat"
+                if !p.onGround {
+                    spr = "bbc_cat_leap"
+                } else if abs(p.vel.x) > 8 {
+                    let f = Int(p.walkCycle) % 4
+                    spr = "bbc_cat_run\(f)"
+                } else {
+                    spr = "bbc_cat_idle"
+                }
             } else if !p.onGround {
                 spr = "catLeap"
             } else if abs(p.vel.x) > 8 {
@@ -723,10 +787,18 @@ final class GameScene {
             }
 
         case .monkey:
-            drawW = 38 * facingSign
-            drawH = 42
+            drawW = (isMicro ? 40 : 38) * facingSign
+            drawH = isMicro ? 44 : 42
             if isMicro {
-                spr = "bbc_monkey"
+                if p.onRopeId != nil {
+                    let f = Int(p.climbCycle) % 2
+                    spr = "bbc_monkey_climb\(f)"
+                } else if abs(p.vel.x) > 8 {
+                    let f = Int(p.walkCycle) % 4
+                    spr = "bbc_monkey_walk\(f)"
+                } else {
+                    spr = "bbc_monkey_idle"
+                }
             } else if p.onRopeId != nil {
                 let f = Int(p.climbCycle) % 2
                 spr = "monkeyClimb\(f)"
@@ -739,9 +811,10 @@ final class GameScene {
 
         case .duck:
             drawW = 42 * facingSign
-            drawH = 36
+            drawH = isMicro ? 40 : 36
             if isMicro {
-                spr = "bbc_duck"
+                let f = p.flapTimer > 0 ? 1 : (Int(time * 7) % 2)
+                spr = "bbc_duck_fly\(f)"
             } else {
                 let f = p.flapTimer > 0 ? 1 : (Int(time * 7) % 2)
                 spr = "duckFly\(f)"
@@ -755,7 +828,7 @@ final class GameScene {
         // Render held item slightly beside Wizard hand
         if p.form == .wizard, let held = p.carrying {
             let hp = w(p.pos.x + Double(p.facing.rawValue) * 14, p.pos.y - 26)
-            b.sprite(isMicro ? bbcSpriteKey(for: held) : held.rawValue, x: hp.x, y: hp.y, w: 18, h: 18, lit: lit)
+            b.sprite(isMicro ? bbcSpriteKey(for: held) : held.rawValue, x: hp.x, y: hp.y, w: 20, h: 20, lit: lit)
         }
     }
 
@@ -842,21 +915,69 @@ final class GameScene {
 
     private func drawBBCMicroTopHUD(into h: inout SpriteBatch, W: Float, H: Float) {
         let a = arenaRect
-        let topH = max(50, H - Float(a.maxY) - 8)
-        let cy = Float(a.maxY) + topH * 0.52
-        let s = max(0.5, min(1.2, W / 1440))
-        let Wc = RGBA(1, 1, 1, 1)
+        // Scale factor from native 320px BBC Mode 4 row width to arena width
+        let pxScale = Float(a.width) / 320.0
+        let barTop = H - 10 * pxScale
+        let barY = Float(a.maxY) + (barTop - Float(a.maxY)) * 0.38
+        let iconBoxW = 19 * pxScale
+        let iconBoxH = 19 * pxScale
+        let boxStep = 20 * pxScale
 
-        let leftX = Float(a.minX) + Float(a.width) * 0.16
-        let midX = Float(a.midX)
-        let rightX = Float(a.minX) + Float(a.width) * 0.84
+        // Left action/system icons: [i] [♪] [?] [!]
+        let leftIcons = ["bbc_ico_info", "bbc_ico_music", "bbc_ico_help", "bbc_ico_warn"]
+        let leftStartX = Float(a.minX) + 10 * pxScale
+        for (idx, key) in leftIcons.enumerated() {
+            let cx = leftStartX + Float(idx) * boxStep
+            h.sprite("bbc_ico_box", x: cx, y: barY, w: iconBoxW, h: iconBoxH, lit: false)
+            let iw: Float = (idx == 3 ? 6 : (idx == 2 ? 10 : (idx == 1 ? 13 : 11))) * pxScale
+            let ih: Float = (idx == 0 ? 11 : (idx == 1 ? 14 : 13)) * pxScale
+            h.sprite(key, x: cx, y: barY, w: iw, h: ih, lit: false)
+        }
 
-        h.text("\(engine.currentLevelDef.number). \(engine.currentLevelDef.title)", x: midX, y: cy + 12 * s,
-               size: 20 * s, style: .mono, align: .center, color: Wc)
-        let heldTxt = engine.player.carrying?.label ?? "NONE"
-        h.text("HOLD: \(heldTxt)", x: leftX, y: cy - 12 * s, size: 14 * s, style: .mono, align: .center, color: Wc)
-        h.text("FORM: \(engine.player.form.displayName)", x: midX, y: cy - 12 * s, size: 14 * s, style: .mono, align: .center, color: Wc)
-        h.text("CHANGES: \(engine.changesRemaining)", x: rightX, y: cy - 12 * s, size: 14 * s, style: .mono, align: .center, color: Wc)
+        // Center morph icons: [CAT] [MONKEY] [WIZARD] (+ [DUCK] when unlocked) with pointing hand above active form
+        var forms: [(ImogenForm, String, Float, Float)] = [
+            (.cat, "bbc_ico_cat", 11, 12),
+            (.monkey, "bbc_ico_monkey", 14, 12),
+            (.wizard, "bbc_ico_wizard", 15, 16)
+        ]
+        if engine.availableForms().contains(.duck) {
+            forms.append((.duck, "bbc_ico_duck", 15, 14))
+        }
+        let formsStartX = Float(a.minX) + 110 * pxScale
+        for (idx, (form, key, kw, kh)) in forms.enumerated() {
+            let cx = formsStartX + Float(idx) * boxStep
+            h.sprite("bbc_ico_box", x: cx, y: barY, w: iconBoxW, h: iconBoxH, lit: false)
+            h.sprite(key, x: cx, y: barY, w: kw * pxScale, h: kh * pxScale, lit: false)
+            if form == engine.player.form {
+                h.sprite("bbc_ico_hand", x: cx + 2 * pxScale, y: barY + 17 * pxScale,
+                         w: 18 * pxScale, h: 13 * pxScale, lit: false)
+            }
+        }
+
+        // Held item subtle indicator if carrying
+        if let held = engine.player.carrying {
+            let hx = Float(a.minX) + 216 * pxScale
+            h.sprite("bbc_ico_box", x: hx, y: barY, w: iconBoxW, h: iconBoxH, lit: false)
+            h.sprite(bbcSpriteKey(for: held), x: hx, y: barY, w: 14 * pxScale, h: 14 * pxScale, lit: false)
+        }
+
+        // Right counter pill with authentic BBC slanted bold digits
+        let pillX = Float(a.maxX) - 20 * pxScale
+        h.sprite("bbc_hud_pill", x: pillX, y: barY, w: 28 * pxScale, h: 11 * pxScale, lit: false)
+        let digits = String(max(0, min(999, engine.changesRemaining))).map { String($0) }
+        let digitSpacing = 7.5 * pxScale
+        let dStartX = pillX - Float(digits.count - 1) * digitSpacing * 0.5
+        for (i, dStr) in digits.enumerated() {
+            h.sprite("bbc_digit_\(dStr)", x: dStartX + Float(i) * digitSpacing, y: barY,
+                     w: 7 * pxScale, h: 7 * pxScale, lit: false)
+        }
+
+        // Quiet chamber subtitle at very bottom bezel below cyan arena
+        _ = W
+        if engine.statusBannerTimer > 0 {
+            h.text(engine.statusBannerText, x: Float(a.midX), y: max(6, Float(a.minY) * 0.5 - 4),
+                   size: 11 * pxScale, style: .mono, align: .center, color: RGBA(1.0, 0.98, 0.22, 1))
+        }
     }
 
     private func drawStatusBanner(_ text: String, into h: inout SpriteBatch, W: Float, a: CGRect, s: Float) {

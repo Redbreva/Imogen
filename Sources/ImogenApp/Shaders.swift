@@ -171,9 +171,9 @@ fragment float4 dungeonFragment(FSOut in [[stage_in]], constant DungeonUniforms&
         return float4(surround, 1.0);
     }
 
-    // Authentic 1986 BBC Micro Mode 4: pure #000000 void background
+    // Authentic 1986 BBC Micro Mode 4: iconic bright phosphor cyan playfield (#8BFDFF -> linear)
     if (mode == 2) {
-        return float4(0.0, 0.0, 0.0, 1.0);
+        return float4(0.258, 0.982, 1.0, 1.0);
     }
 
     // Modern HD / CRT: Deep Gothic Stone Ashlar Wall + Pointed Arches + Volumetric Skylights + Torch Glow
@@ -280,7 +280,8 @@ fragment float4 compositeFragment(FSOut in [[stage_in]],
     bool inArena = uv.x >= u.arenaUV.x && uv.x <= u.arenaUV.z && uv.y >= u.arenaUV.y && uv.y <= u.arenaUV.w;
 
     if (mode == 2) {
-        float3 col = aces(scene.sample(s, uv).rgb) * u.a.w;
+        // Bypass ACES so authentic BBC Micro Yellow (#FEFB39) & Cyan (#8BFDFF) stay razor-pure
+        float3 col = clamp(scene.sample(s, uv).rgb, 0.0, 1.0) * u.a.w;
         return float4(col, 1.0);
     }
 
