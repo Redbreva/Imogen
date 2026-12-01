@@ -203,4 +203,20 @@ final class ImogenEngineTests: XCTestCase {
         XCTAssertEqual(engine2.currentLevelDef.number, 4)
         XCTAssertEqual(engine2.changesRemaining, 149)
     }
+
+    func testMonkeyAutoMantlesAtTopOfPlatformRope() {
+        let engine = makeTempEngine()
+        engine.jumpToLevel(1, playingImmediately: true)
+        engine.update(dt: 1.0 / 60.0, input: InputState(morphTo: .monkey))
+        while abs(engine.player.pos.x - 158) > 8 {
+            engine.update(dt: 1.0 / 60.0, input: InputState(right: true))
+        }
+        for _ in 0..<180 {
+            engine.update(dt: 1.0 / 60.0, input: InputState(up: true))
+        }
+        // Climbing all the way up L1_ropeL (topY = 204) cleanly mantles onto L1_leftHigh
+        XCTAssertNil(engine.player.onRopeId)
+        XCTAssertTrue(engine.player.onGround)
+        XCTAssertEqual(engine.player.pos.y, 204.0, accuracy: 0.5)
+    }
 }

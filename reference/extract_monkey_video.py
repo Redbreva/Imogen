@@ -126,7 +126,7 @@ def clean_climb_rope(arr: np.ndarray) -> np.ndarray:
         else:
             break
 
-    # 2. Trim exposed pale-tan rope runs that are separated from the monkey's body/limbs by >=2px of transparent air
+    # 2. Trim exposed hemp/tan rope runs that are separated from the monkey's body/limbs by transparent air
     rgb = out[:, :, :3].astype(np.float32)
     lum = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
     sat = rgb.max(axis=2) - rgb.min(axis=2)
@@ -139,7 +139,6 @@ def clean_climb_rope(arr: np.ndarray) -> np.ndarray:
         row_fg = (out[y, :, 3] > 28).astype(np.uint8)
         if not row_fg.any():
             continue
-        # Find 1D horizontal foreground segments on row y
         padded = np.pad(row_fg, (1, 1))
         diffs = np.diff(padded.astype(np.int8))
         starts = np.where(diffs == 1)[0]
@@ -147,13 +146,26 @@ def clean_climb_rope(arr: np.ndarray) -> np.ndarray:
         for s_x, e_x in zip(starts, ends):
             seg_w = int(e_x - s_x)
             seg_cx = 0.5 * (s_x + e_x)
-            if seg_w <= 24 and abs(seg_cx - rx) <= 34:
+            if seg_w <= 24 and abs(seg_cx - rx) <= 36:
                 seg_lum = float(lum[y, s_x:e_x].mean())
                 seg_sat = float(sat[y, s_x:e_x].mean())
-                if seg_lum > 68.0 and seg_sat < 52.0:
+                if seg_lum > 68.0 and seg_sat < 72.0:
                     out[y, s_x:e_x, 3] = 0
 
-    return keep_largest_component(out)
+    # 3. Erase pale hemp rope cord (lum>104, R-G<=32, G-B>=13) across grip column
+    #    while preserving dark fur (lum<=104), warmer pink knuckles/toes (R-G>32 or G-B<13), and face/torso (left of band)
+    xx = np.arange(w)[None, :]
+    cord_band = (xx >= np.maximum(rx_line - 28.0, float(x_max - 85))) & (xx <= rx_line + 28.0)
+    r_minus_g = rgb[:, :, 0] - rgb[:, :, 1]
+    g_minus_b = rgb[:, :, 1] - rgb[:, :, 2]
+    cord_mask = cord_band & (out[:, :, 3] > 16) & (lum > 104.0) & (r_minus_g <= 32.0) & (g_minus_b >= 13.0)
+    out[cord_mask, 3] = 0
+    # Clean 2px anti-aliased hemp rope rim bordering the erased cord
+    rim = ndimage.binary_dilation(cord_mask, iterations=2) & ~cord_mask
+    rim_mask = rim & cord_band & (lum > 72.0) & (r_minus_g <= 34.0) & (g_minus_b >= 7.0)
+    out[rim_mask, 3] = 0
+
+    return keep_largest_component(out, alpha_thresh=36)
 
 
 def clean_ground_shadow(arr: np.ndarray) -> np.ndarray:

@@ -341,8 +341,24 @@ public final class ImogenEngine {
                 var climbY = 0.0
                 if input.up { climbY -= 1.0 }
                 if input.down { climbY += 1.0 }
-                player.pos.y = max(rope.topY, min(rope.bottomY, player.pos.y + climbY * 136.0 * dt))
+
+                let topPlatform = platforms.first(where: {
+                    isPlatformActive($0) &&
+                    abs($0.rect.minY - rope.topY) <= 8.0 &&
+                    rope.x >= $0.rect.minX - 18.0 && rope.x <= $0.rect.maxX + 18.0
+                })
+                let minClimbY = (topPlatform != nil) ? rope.topY : min(rope.bottomY, rope.topY + 42.0)
+                player.pos.y = max(minClimbY, min(rope.bottomY, player.pos.y + climbY * 136.0 * dt))
                 player.climbCycle += abs(climbY) * dt * 6.0
+
+                // Auto-mantle onto the top ledge instead of hanging above the platform in climb pose
+                if let plat = topPlatform, climbY < 0, player.pos.y <= plat.rect.minY + 1.0 {
+                    player.pos.y = plat.rect.minY
+                    player.onRopeId = nil
+                    player.onGround = true
+                    player.vel = .zero
+                    return
+                }
 
                 // Step off horizontally from fixed rope, or leap off rope!
                 if input.jumpPressed {
@@ -351,17 +367,19 @@ public final class ImogenEngine {
                     player.vel.x = moveX * player.form.moveSpeed * 1.08
                     events.append(.jump(player.form))
                 } else if (moveX != 0 && rope.slideMaxX <= rope.slideMinX) &&
-                          (player.pos.y <= rope.topY + 10 || player.pos.y >= rope.bottomY - 8) {
+                          (player.pos.y <= minClimbY + 10 || player.pos.y >= rope.bottomY - 8) {
                     player.onRopeId = nil
                     player.pos.x += moveX * 14.0
                 }
                 return
             } else if input.up || input.down {
                 let pRect = player.rect
-                if let rope = ropes.first(where: {
-                    $0.visible &&
-                    abs(player.pos.x - $0.x) <= 22.0 &&
-                    pRect.minY <= $0.bottomY && pRect.maxY >= $0.topY
+                if let rope = ropes.first(where: { r in
+                    guard r.visible, abs(player.pos.x - r.x) <= 22.0,
+                          pRect.minY <= r.bottomY && pRect.maxY >= r.topY else { return false }
+                    if input.up && player.pos.y > r.topY + 6.0 { return true }
+                    if input.down && player.pos.y < r.bottomY - 6.0 { return true }
+                    return false
                 }) {
                     player.onRopeId = rope.id
                     player.pos.x = rope.x
