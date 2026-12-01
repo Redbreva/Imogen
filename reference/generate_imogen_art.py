@@ -648,8 +648,15 @@ def main() -> None:
             "monkeyJump", "monkeyClimb0", "monkeyClimb1", "monkeyClimb2", "monkeyClimb3",
         ]
     }
+    cat_dir = SRC_DIR / "cat"
+    cat_frames = {
+        k: Image.open(cat_dir / f"{k}.png").convert("RGBA")
+        for k in [
+            "catIdle", "catRun0", "catRun1", "catRun2", "catRun3",
+            "catLeap", "catFall", "catSit", "catRest",
+        ]
+    }
     raw_wizard = fit_hero(clean_cutout(Image.open(CUT_DIR / "wizard.png"), SRC_DIR / "wizard.jpg"), (96, 176), pad_bottom=2)
-    raw_cat = fit_hero(crop_cat_ground_line(clean_cutout(Image.open(CUT_DIR / "cat.png"), SRC_DIR / "cat.jpg")), (164, 96), pad_bottom=2)
     raw_duck = fit_hero(clean_cutout(Image.open(CUT_DIR / "duck.png"), SRC_DIR / "duck.jpg"), (140, 118), pad_bottom=2)
     raw_whippet = fit_hero(clean_cutout(Image.open(CUT_DIR / "whippet.png"), SRC_DIR / "whippet.jpg"), (156, 112), pad_bottom=2)
     raw_baboon = fit_hero(clean_cutout(Image.open(CUT_DIR / "baboon.png"), SRC_DIR / "baboon.jpg"), (136, 126), pad_bottom=2)
@@ -663,12 +670,7 @@ def main() -> None:
         "wizardJump": deform_stride(raw_wizard, lean_deg=5.0, scale_y=1.04, bob_y=-4, leg_shear=6.0),
         "wizardCast": deform_stride(raw_wizard, lean_deg=-3.5, scale_x=1.03, bob_y=-2),
 
-        "catIdle": raw_cat,
-        "catRun0": deform_stride(raw_cat, lean_deg=3.0, bob_y=-2, leg_shear=10.0),
-        "catRun1": raw_cat,
-        "catRun2": deform_stride(raw_cat, lean_deg=-2.5, bob_y=-3, leg_shear=-10.0),
-        "catRun3": deform_stride(raw_cat, lean_deg=1.5, bob_y=-1, leg_shear=4.0),
-        "catLeap": deform_stride(raw_cat, lean_deg=9.0, scale_x=1.06, bob_y=-4, leg_shear=12.0),
+        **cat_frames,
 
         **monkey_frames,
 

@@ -163,5 +163,19 @@ enum Snapshot {
         scene.debugPump(seconds: 0.55, input: InputState(right: true))
         scene.debugPump(seconds: 0.70, input: InputState(up: true))
         shoot("18_monkey_climb_hd")
+
+        // Refined Cat Showcases: Mid-Leap & Resting Sit on Level 4 Saxophobia (Modern HD)
+        scene.displayMode = .modern
+        scene.engine.jumpToLevel(4, playingImmediately: true)
+        scene.debugPump(seconds: 0.05, input: InputState(morphTo: .cat))
+        scene.debugPump(seconds: 0.05, input: InputState(right: true, jumpPressed: true, jumpHeld: true))
+        scene.debugPump(seconds: 0.22, input: InputState(right: true, jumpHeld: true))
+        shoot("19_cat_leap_hd")
+
+        scene.engine.jumpToLevel(4, playingImmediately: true)
+        scene.debugPump(seconds: 0.15, input: InputState(morphTo: .cat))
+        scene.debugSetCatStillTimer(3.0)
+        shoot("20_cat_rest_hd")
+        scene.debugSetCatStillTimer(0)
     }
 }

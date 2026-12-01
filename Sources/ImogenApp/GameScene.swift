@@ -49,6 +49,7 @@ final class GameScene {
     private var passwordConfirmRect: CGRect = .zero
     private var passwordCancelRect: CGRect = .zero
     private var statusCloseRect: CGRect = .zero
+    private var catStillTimer: Double = 0
     private var menuIndex: Int = 0
     private var menuRects: [CGRect] = []
     private var lastMouse: CGPoint?
@@ -124,6 +125,7 @@ final class GameScene {
         showStatusOverlay = false
         bbcIconPointerIndex = nil
         pendingIconMorph = nil
+        catStillTimer = 0
         showHint = false
         menuIndex = 0
         audio.setMusicEnabled(true)
@@ -138,6 +140,7 @@ final class GameScene {
         showStatusOverlay = false
         bbcIconPointerIndex = nil
         pendingIconMorph = nil
+        catStillTimer = 0
         showHint = false
         engine.jumpToLevel(number)
     }
@@ -283,6 +286,7 @@ final class GameScene {
         showHint = true
         engine.setHintStatus()
     }
+    func debugSetCatStillTimer(_ t: Double) { catStillTimer = t }
     func debugClearEffects() { effects.reset() }
 
     private func toggleHintBanner() {
@@ -358,6 +362,13 @@ final class GameScene {
             input.clearGameplayEdges()
         } else {
             updatePlaying(clamped)
+        }
+
+        if isPlayingPhase && !isPaused && !showInstructions && !showPasswordPrompt && !showStatusOverlay &&
+            engine.player.form == .cat && engine.player.onGround && abs(engine.player.vel.x) <= 8 {
+            catStillTimer += clamped
+        } else {
+            catStillTimer = 0
         }
 
         let sceneActs = input.consumeSceneActions()
@@ -1194,9 +1205,9 @@ final class GameScene {
             }
 
         case .cat:
-            drawW = (isMicro ? 56 : 68) * facingSign
-            drawH = isMicro ? 40 : 40
             if isMicro {
+                drawW = 56 * facingSign
+                drawH = 40
                 if !p.onGround {
                     spr = "bbc_cat_leap"
                 } else if abs(p.vel.x) > 8 {
@@ -1205,13 +1216,21 @@ final class GameScene {
                 } else {
                     spr = "bbc_cat_idle"
                 }
-            } else if !p.onGround {
-                spr = "catLeap"
-            } else if abs(p.vel.x) > 8 {
-                let f = Int(p.walkCycle) % 4
-                spr = "catRun\(f)"
             } else {
-                spr = "catIdle"
+                drawW = 72 * facingSign
+                drawH = 48
+                if !p.onGround {
+                    spr = (p.vel.y < 35.0) ? "catLeap" : "catFall"
+                } else if abs(p.vel.x) > 8 {
+                    let f = Int(p.walkCycle) % 4
+                    spr = "catRun\(f)"
+                } else if catStillTimer >= 2.15 {
+                    spr = "catRest"
+                } else if catStillTimer >= 1.80 {
+                    spr = "catSit"
+                } else {
+                    spr = "catIdle"
+                }
             }
 
         case .monkey:
@@ -1313,7 +1332,7 @@ final class GameScene {
                    color: active ? RGBA(0.14, 0.30, 0.45, 0.85) : RGBA(0.05, 0.07, 0.12, 0.75))
             let (iconW, iconH): (Float, Float) = switch form {
             case .wizard: (28 * s, 48 * s)
-            case .cat:    (48 * s, 28 * s)
+            case .cat:    (48 * s, 32 * s)
             case .monkey: (46 * s, 36 * s)
             case .duck:   (42 * s, 36 * s)
             }
@@ -1437,7 +1456,7 @@ final class GameScene {
             }
             let (mW, mH): (Float, Float) = switch form {
             case .wizard: (28 * s, 48 * s)
-            case .cat:    (52 * s, 30 * s)
+            case .cat:    (52 * s, 34 * s)
             case .monkey: (48 * s, 38 * s)
             case .duck:   (44 * s, 38 * s)
             }
@@ -1787,7 +1806,7 @@ final class GameScene {
         // Showcase all 4 forms across the title stone stage!
         let castY = Float(a.maxY) - 224 * s
         h.sprite("wizardIdle", x: Float(a.midX) - 135 * s, y: castY, w: 48 * s, h: 70 * s)
-        h.sprite("catIdle", x: Float(a.midX) - 45 * s, y: castY - 12 * s, w: 54 * s, h: 40 * s)
+        h.sprite("catIdle", x: Float(a.midX) - 45 * s, y: castY - 11 * s, w: 62 * s, h: 42 * s)
         h.sprite("monkeyIdle", x: Float(a.midX) + 45 * s, y: castY - 9 * s, w: 68 * s, h: 52 * s)
         h.sprite("duckFly0", x: Float(a.midX) + 135 * s, y: castY + 6 * s, w: 54 * s, h: 48 * s)
 
