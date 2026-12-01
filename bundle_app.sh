@@ -26,7 +26,7 @@ cp "$BIN_PATH" "$APP/Contents/MacOS/ImogenApp"
 chmod +x "$APP/Contents/MacOS/ImogenApp"
 
 mkdir -p assets
-if [[ ! -f "assets/AppIcon.png" ]]; then
+if [[ ! -f "assets/AppIcon.png" || "Sources/ImogenApp/IconRenderer.swift" -nt "assets/AppIcon.png" || "$BIN_PATH" -nt "assets/AppIcon.png" ]]; then
     "$BIN_PATH" --icon "assets/AppIcon.png"
 fi
 

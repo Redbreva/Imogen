@@ -891,7 +891,7 @@ def make_sphere_relic(metallic_col, seed, W=144, H=144, mtl=0.88):
 
 def main():
     builders = [
-        ("portalVortex", make_portal_vortex(), 120, 148),
+        ("portalVortex", make_portal_vortex(), 240, 296),
         ("wallTorch0", make_wall_torch(), 64, 112),
         ("babyObstacle", make_baby_cradle(), 112, 112),
         ("bowAndArrow", make_bow_and_arrow(), 104, 104),
