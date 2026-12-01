@@ -85,11 +85,11 @@ fragment float4 spriteFragment(
     nSample.x *= in.extra.x;
     float3 N = normalize(float3(nSample.xy * 0.92, max(0.28, nSample.z)));
 
-    // Atmospheric cavern ambient + soft top-down moonlight
+    // Warm-neutral museum/chamber key light so character colors (blue wizard robes, fur, leather) stay vivid
     float3 amb = lu.ambientAndSkylights.xyz;
-    float3 moonDir = normalize(float3(-0.22, 0.90, 0.36));
-    float moonDiff = max(dot(N, moonDir), 0.0);
-    float3 lit = base.rgb * (amb + float3(0.14, 0.22, 0.36) * moonDiff);
+    float3 keyDir = normalize(float3(-0.24, 0.86, 0.45));
+    float keyDiff = max(dot(N, keyDir), 0.0);
+    float3 lit = base.rgb * (amb + float3(0.22, 0.20, 0.18) * keyDiff);
 
     int nLights = min(12, int(lu.countModeFlip.x + 0.5));
     float3 viewDir = float3(0.0, 0.0, 1.0);
@@ -102,19 +102,17 @@ fragment float4 spriteFragment(
         if (dist > lp.z) { continue; }
         float att = 1.0 - dist / lp.z;
         att = att * att;
-        float3 L = normalize(float3(d2, 68.0));
-        float ndotl = max(dot(N, L), 0.0);
-        // Subtle subsurface wrap so dark silhouettes remain readable in deep shadow
-        float wrap = clamp((dot(N, L) + 0.22) / 1.22, 0.0, 1.0);
-        lit += base.rgb * lc * (wrap * 0.95 * att);
+        float3 L = normalize(float3(d2, 72.0));
+        float wrap = clamp((dot(N, L) + 0.25) / 1.25, 0.0, 1.0);
+        lit += base.rgb * lc * (wrap * 0.58 * att);
         float3 H = normalize(L + viewDir);
-        float spec = pow(max(dot(N, H), 0.0), 28.0) * specAmt;
-        lit += lc * spec * att * base.a;
+        float spec = pow(max(dot(N, H), 0.0), 32.0) * specAmt;
+        lit += lc * spec * 0.75 * att * base.a;
     }
 
-    // Subtle rim light + emissive rune/flame boost
-    float rim = pow(1.0 - clamp(N.z, 0.0, 1.0), 2.5) * 0.24;
-    lit += base.rgb * rim * float3(0.45, 0.72, 1.0);
+    // Gentle warm silhouette rim + HDR emissive magic/flame boost
+    float rim = pow(1.0 - clamp(N.z, 0.0, 1.0), 2.8) * 0.14;
+    lit += base.rgb * rim * float3(1.0, 0.88, 0.70);
     lit += base.rgb * in.extra.y;
     return float4(lit, base.a);
 }
@@ -164,10 +162,10 @@ fragment float4 dungeonFragment(FSOut in [[stage_in]], constant DungeonUniforms&
         if (mode == 2) {
             return float4(0.0, 0.0, 0.0, 1.0);
         }
-        float2 guv = float2(in.uv.x * u.cam.z / 42.0, in.uv.y * u.cam.w / 42.0);
+        float2 guv = float2(in.uv.x * u.cam.z / 48.0, in.uv.y * u.cam.w / 48.0);
         float2 cell = abs(fract(guv) - 0.5);
-        float line = 1.0 - smoothstep(0.47, 0.50, max(cell.x, cell.y));
-        float3 surround = float3(0.011, 0.014, 0.022) + u.glowTint.rgb * (0.028 * (1.0 - line));
+        float line = 1.0 - smoothstep(0.48, 0.50, max(cell.x, cell.y));
+        float3 surround = float3(0.014, 0.015, 0.020) + u.glowTint.rgb * (0.008 * (1.0 - line));
         return float4(surround, 1.0);
     }
 
@@ -176,61 +174,47 @@ fragment float4 dungeonFragment(FSOut in [[stage_in]], constant DungeonUniforms&
         return float4(0.258, 0.982, 1.0, 1.0);
     }
 
-    // Modern HD / CRT: Deep Gothic Stone Ashlar Wall + Pointed Arches + Volumetric Skylights + Torch Glow
-    float2 bw = float2(w.x * 0.032, w.y * 0.062);
+    // Modern HD / CRT: Crystal-Clear Warm Carved Gothic Stonework (zero foggy streaks or mist)
+    float2 bw = float2(w.x * 0.022, w.y * 0.044);
     float row = floor(bw.y);
     float shift = fmod(row, 2.0) * 0.5;
     float2 bcell = fract(float2(bw.x + shift, bw.y));
     float mortar = min(min(bcell.x, 1.0 - bcell.x), min(bcell.y, 1.0 - bcell.y));
-    float stoneMask = smoothstep(0.03, 0.12, mortar);
-    float tex = fbm(w * 0.045) * 0.65 + fbm(w * 0.14) * 0.35;
+    float stoneMask = smoothstep(0.018, 0.08, mortar);
+    float tex = fbm(w * 0.038) * 0.65 + fbm(w * 0.12) * 0.35;
 
-    float3 stoneBase = mix(float3(0.010, 0.012, 0.020), u.rockTint.rgb * (0.24 + 0.58 * tex), stoneMask);
-    // Subtle gothic cathedral vertical pillar ribs every 160 px
-    float rib = exp(-pow(abs(fmod(w.x + 80.0, 160.0) - 80.0) / 14.0, 2.0));
-    stoneBase *= (1.0 - 0.35 * rib);
+    float3 stoneBase = u.rockTint.rgb * (0.42 + 0.36 * tex) * mix(0.68, 1.0, stoneMask);
+    // Subtle recessed gothic cathedral bays & pilasters every 160 px
+    float rib = exp(-pow(abs(fmod(w.x + 80.0, 160.0) - 80.0) / 15.0, 2.0));
+    stoneBase *= (1.0 - 0.24 * rib);
 
-    // Tall pointed cathedral stained/moonlit windows + volumetric angled moonlight rays
-    float rays = 0.0;
-    float windows = 0.0;
+    // Subtle arched alcove depth around skylightX positions (recessed warm shadow, no blurry streaks)
+    float alcove = 0.0;
     float sx[2] = { u.lights.ambientAndSkylights.w, u.lights.skylightExtra.x };
     for (int k = 0; k < 2; k++) {
         float wx = sx[k];
         float dx = abs(w.x - wx);
-        float dy = w.y - 310.0; // Upper gallery height (Y-up world)
-        bool inArch = (dx < 28.0 && w.y > 235.0 && w.y < 365.0) ||
-                      (dy > 0.0 && length(float2(dx, dy - 55.0)) < 28.0);
-        if (inArch && dx < 28.0 && w.y < 395.0) {
-            float mullion = step(3.5, dx) * step(4.0, abs(fmod(w.y, 44.0) - 22.0));
-            windows += mullion * 0.78;
+        float dy = w.y - 295.0;
+        bool inArch = (dx < 34.0 && w.y > 210.0 && w.y < 340.0) ||
+                      (dy > 0.0 && length(float2(dx, dy - 45.0)) < 34.0);
+        if (inArch && dx < 34.0 && w.y < 385.0) {
+            alcove = max(alcove, smoothstep(34.0, 12.0, dx));
         }
-        // Angled volumetric dust shaft streaming down-right from each gothic window
-        float beamU = (w.x - wx) - (360.0 - w.y) * 0.24;
-        float shaft = exp(-pow(beamU / 46.0, 2.0)) * smoothstep(50.0, 410.0, w.y) * (1.0 - smoothstep(370.0, 470.0, w.y));
-        float shimmer = 0.85 + 0.15 * noise(float2(w.x * 0.025 + t * 0.12, w.y * 0.025 - t * 0.08));
-        rays += shaft * shimmer;
     }
+    stoneBase *= (1.0 - 0.26 * alcove);
 
-    // Moody atmospheric back-wall illumination (low ambient so lit foreground sprites pop)
-    float3 wallLit = stoneBase * float3(0.22, 0.27, 0.40);
+    // Crisp warm stone wall illumination from room torches (kept recessed behind heroes)
+    float3 wallLit = stoneBase * float3(0.32, 0.30, 0.28);
     int nLights = min(12, int(u.lights.countModeFlip.x + 0.5));
     for (int i = 0; i < nLights; i++) {
         float4 lp = u.lights.lightPos[i];
         float3 lc = u.lights.lightCol[i].rgb * lp.w;
         float d = length(w - lp.xy);
-        if (d < lp.z * 1.15) {
-            float fall = pow(max(0.0, 1.0 - d / (lp.z * 1.15)), 2.0);
-            wallLit += stoneBase * lc * fall * 0.85 + lc * (fall * fall * 0.05);
+        if (d < lp.z * 1.1) {
+            float fall = pow(max(0.0, 1.0 - d / (lp.z * 1.1)), 2.2);
+            wallLit += stoneBase * lc * fall * 0.65;
         }
     }
-
-    float3 moonCol = float3(0.14, 0.30, 0.56);
-    wallLit += moonCol * (windows * 0.52 + rays * 0.28);
-
-    // Subtle cavern dungeon mist clinging near stone floor (low Y in Y-up space)
-    float mistH = smoothstep(140.0, 16.0, w.y);
-    float mist = mistH * (0.45 + 0.55 * fbm(float2(w.x * 0.015 + t * 0.15, w.y * 0.03)));
-    wallLit = mix(wallLit, float3(0.06, 0.10, 0.16), mist * 0.35);
 
     return float4(wallLit, 1.0);
 }
@@ -240,7 +224,7 @@ fragment float4 dungeonFragment(FSOut in [[stage_in]], constant DungeonUniforms&
 fragment float4 bloomPrefilter(FSOut in [[stage_in]], texture2d<float> src [[texture(0)]], sampler s [[sampler(0)]]) {
     float3 c = src.sample(s, in.uv).rgb;
     float l = dot(c, float3(0.2126, 0.7152, 0.0722));
-    float soft = clamp((l - 0.85) / 0.55, 0.0, 1.0);
+    float soft = clamp((l - 1.20) / 0.55, 0.0, 1.0);
     return float4(c * soft * soft, 1.0);
 }
 
@@ -301,8 +285,8 @@ fragment float4 compositeFragment(FSOut in [[stage_in]],
         col *= scan * mask * 1.08;
     }
 
-    float vig = smoothstep(1.28, 0.25, length(uv - 0.5) * 1.45);
-    col *= mix(0.76, 1.0, vig);
+    float vig = smoothstep(1.40, 0.42, length(uv - 0.5) * 1.35);
+    col *= mix(0.94, 1.0, vig);
     col *= u.a.w;
     return float4(col, 1.0);
 }

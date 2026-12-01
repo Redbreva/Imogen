@@ -383,7 +383,7 @@ final class GameScene {
 
         frame.world = world.items
         frame.hud = hud.items
-        let bloomAmt: Float = displayMode == .micro ? 0.0 : (displayMode == .crt ? 0.45 : 0.28)
+        let bloomAmt: Float = displayMode == .micro ? 0.0 : (displayMode == .crt ? 0.34 : 0.14)
         frame.composite.a = SIMD4(Float(displayMode.rawValue), bloomAmt, Float(time), fade)
         frame.composite.flash = displayMode == .micro ? .zero : effects.screenFlash
         frame.composite.arenaUV = du.arenaUV
@@ -391,21 +391,21 @@ final class GameScene {
 
     private func themeRockTint(_ t: RoomTheme) -> RGBA {
         switch t {
-        case .cathedralVault:  return RGBA(0.24, 0.28, 0.36, 1)
-        case .floodedCistern:  return RGBA(0.18, 0.30, 0.32, 1)
-        case .bellTower:       return RGBA(0.30, 0.26, 0.30, 1)
-        case .alchemistCellar: return RGBA(0.32, 0.24, 0.22, 1)
-        case .clockworkSpire:  return RGBA(0.26, 0.28, 0.34, 1)
+        case .cathedralVault:  return RGBA(0.38, 0.28, 0.19, 1)
+        case .floodedCistern:  return RGBA(0.28, 0.29, 0.21, 1)
+        case .bellTower:       return RGBA(0.40, 0.24, 0.19, 1)
+        case .alchemistCellar: return RGBA(0.42, 0.27, 0.16, 1)
+        case .clockworkSpire:  return RGBA(0.34, 0.27, 0.21, 1)
         }
     }
 
     private func themeGlowTint(_ t: RoomTheme) -> RGBA {
         switch t {
-        case .cathedralVault:  return color(0.42, 0.80, 1.0)
-        case .floodedCistern:  return color(0.35, 0.94, 0.72)
-        case .bellTower:       return color(1.0, 0.78, 0.36)
-        case .alchemistCellar: return color(1.0, 0.56, 0.26)
-        case .clockworkSpire:  return color(0.56, 0.84, 1.0)
+        case .cathedralVault:  return color(0.95, 0.72, 0.38)
+        case .floodedCistern:  return color(0.55, 0.85, 0.58)
+        case .bellTower:       return color(1.0, 0.76, 0.36)
+        case .alchemistCellar: return color(1.0, 0.58, 0.28)
+        case .clockworkSpire:  return color(0.92, 0.78, 0.48)
         }
     }
 
@@ -413,14 +413,15 @@ final class GameScene {
         var u = LightUniforms()
         let sky0 = Float(engine.currentLevelDef.skylightX.first ?? 190)
         let sky1 = Float(engine.currentLevelDef.skylightX.dropFirst().first ?? 450)
-        u.ambientAndSkylights = SIMD4(0.34, 0.38, 0.48, sky0)
+        // Warm-neutral ambient key so Wizard indigo robes & crimson/gold props stay crisp and un-washed
+        u.ambientAndSkylights = SIMD4(0.58, 0.54, 0.49, sky0)
         u.skylightExtra = SIMD4(sky1, Float(time), 0, 0)
 
         var list: [(SIMD4<Float>, SIMD4<Float>)] = []
-        // Imogen's arcane lantern glow when in Wizard form (subtle amber-cyan otherwise)
-        let pp = w(engine.player.pos.x, engine.player.pos.y - 24)
-        let pCol = engine.player.form == .wizard ? SIMD4<Float>(0.55, 0.88, 1.0, 1) : SIMD4<Float>(0.85, 0.75, 0.55, 1)
-        list.append((SIMD4(pp.x, pp.y, engine.player.form == .wizard ? 180 : 120, engine.player.form == .wizard ? 0.95 : 0.45), pCol))
+        // Gentle warm personal key halo around hero without bleaching colors
+        let pp = w(engine.player.pos.x, engine.player.pos.y - 32)
+        let pCol = SIMD4<Float>(1.0, 0.90, 0.74, 1)
+        list.append((SIMD4(pp.x, pp.y, 135, 0.38), pCol))
 
         for tAnchor in engine.torches {
             let flick: Float = tAnchor.flickers ? (0.86 + 0.14 * sinf(Float(time) * 9.3 + Float(tAnchor.pos.x))) : 1.0
@@ -472,7 +473,7 @@ final class GameScene {
                 let wp = w(torch.pos)
                 let frame = Int(time * 8 + torch.pos.x) % 2
                 b.sprite("wallTorch\(frame)", x: wp.x, y: wp.y, w: 22, h: 38, lit: true, emissive: 0.75)
-                b.sprite("dot", x: wp.x, y: wp.y + 8, w: 72, h: 72, color: glow(color(1, 0.62, 0.20), 0.36))
+                b.sprite("dot", x: wp.x, y: wp.y + 8, w: 58, h: 58, color: glow(color(1, 0.62, 0.20), 0.20))
             }
         }
 
