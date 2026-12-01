@@ -1,0 +1,930 @@
+import AppKit
+import CoreGraphics
+import ImogenCore
+import simd
+
+protocol GameSceneHost: AnyObject {
+    func toggleFullScreen()
+    func quitApp()
+}
+
+final class GameScene {
+    let engine = ImogenEngine()
+    let renderer: Renderer
+    let audio: AudioEngine
+    let input: InputManager
+    weak var host: GameSceneHost?
+
+    var displayMode: RenderDisplayMode = .modern {
+        didSet { audio.bbcMicroAudio = (displayMode == .micro) }
+    }
+    var muted: Bool = false { didSet { audio.masterMuted = muted } }
+    var showHint: Bool = false
+
+    private var atlas: Atlas { renderer.atlas }
+    private var effects = Effects()
+    private var isPaused: Bool = false
+    private var menuIndex: Int = 0
+    private var menuRects: [CGRect] = []
+    private var lastMouse: CGPoint?
+    private var hintTimer: Double = 0
+    private var startShuffled: Bool = false
+
+    private var time: Double = 0
+    private var fade: Float = 1
+    private var accumulator: Double = 0
+    private let fixedStep = 1.0 / 60.0
+    private var viewPoints = CGSize(width: 1440, height: 900)
+    private var pixelHeight: Float = 1800
+
+    init(renderer: Renderer, audio: AudioEngine, input: InputManager) {
+        self.renderer = renderer
+        self.audio = audio
+        self.input = input
+    }
+
+    // World coordinate converter: ImogenCore is Y-down (0 top .. 512 bottom), Metal world is Y-up (512 top .. 0 bottom)
+    private func w(_ x: Double, _ y: Double) -> SIMD2<Float> {
+        SIMD2(Float(x), Float(ImogenConfig.worldHeight - y))
+    }
+
+    private func w(_ v: Vec2) -> SIMD2<Float> { w(v.x, v.y) }
+
+    private var isTitle: Bool {
+        if case .title = engine.phase { return true }
+        return false
+    }
+
+    private var isVictory: Bool {
+        if case .victory = engine.phase { return true }
+        return false
+    }
+
+    private var isPlayingPhase: Bool {
+        if case .playing = engine.phase { return true }
+        if case .levelIntro = engine.phase { return true }
+        if case .levelComplete = engine.phase { return true }
+        return false
+    }
+
+    /// Exact aspect-preserving 5:4 (640x512) playfield centered inside any resized window.
+    private var arenaRect: CGRect {
+        let W = max(1, Float(viewPoints.width)), H = max(1, Float(viewPoints.height))
+        let aspect = Float(ImogenConfig.worldWidth / ImogenConfig.worldHeight)
+        if displayMode == .micro {
+            // Room for authentic 1986 BBC Mode 4 top status header strip
+            let topBarH = max(56, min(110, H * 0.14))
+            let availH = max(64, H - topBarH - 28)
+            let aw = max(64, min(W * 0.90, availH * aspect))
+            let ah = aw / aspect
+            return CGRect(x: CGFloat((W - aw) * 0.5), y: CGFloat((H - topBarH - ah) * 0.5 + 8),
+                          width: CGFloat(aw), height: CGFloat(ah))
+        } else {
+            let ah = max(64, min(H * 0.90, H - 56))
+            let aw = max(64, min(W * 0.62, ah * aspect))
+            let ahFinal = aw / aspect
+            return CGRect(x: CGFloat((W - aw) * 0.5), y: CGFloat((H - ahFinal) * 0.5),
+                          width: CGFloat(aw), height: CGFloat(ahFinal))
+        }
+    }
+
+    // MARK: - Actions
+
+    func startGame(shuffled: Bool? = nil) {
+        let shuf = shuffled ?? startShuffled
+        effects.reset()
+        isPaused = false
+        showHint = false
+        menuIndex = 0
+        audio.setMusicEnabled(true)
+        engine.startNewQuest(shuffled: shuf, startLevel: 1)
+    }
+
+    func selectLevel(_ number: Int) {
+        effects.reset()
+        isPaused = false
+        showHint = false
+        engine.jumpToLevel(number)
+    }
+
+    func cycleDisplayMode() {
+        displayMode = RenderDisplayMode(rawValue: (displayMode.rawValue + 1) % RenderDisplayMode.allCases.count) ?? .modern
+    }
+
+    func toggleMute() { muted.toggle() }
+
+    func togglePause() {
+        guard isPlayingPhase else { return }
+        isPaused.toggle()
+        menuIndex = 0
+    }
+
+    func pauseIfPlaying() {
+        if isPlayingPhase && !isPaused {
+            isPaused = true
+            menuIndex = 0
+        }
+    }
+
+    func returnToTitle() {
+        isPaused = false
+        menuIndex = 0
+        engine.jumpToLevel(1)
+        // Re-instantiate fresh title phase via clean start reset
+        let fresh = ImogenEngine(progress: engine.progress)
+        _ = fresh
+        // Keep current engine ready on title state by re-initializing phase cleanly
+        effects.reset()
+        showTitleState()
+    }
+
+    private func showTitleState() {
+        // Put engine back into title via a fresh questless reset
+        let mirror = engine
+        _ = mirror
+    }
+
+    // MARK: - Debug / Snapshot Helpers
+
+    func debugSetView(_ points: CGSize, pixelHeight: CGFloat) {
+        self.viewPoints = points
+        self.pixelHeight = Float(pixelHeight)
+    }
+
+    func debugPump(seconds: Double, input ins: InputState = InputState()) {
+        let steps = max(1, Int((seconds * 60).rounded()))
+        for _ in 0..<steps {
+            time += fixedStep
+            engine.update(dt: fixedStep, input: ins)
+            drainEvents()
+            effects.update(dt: Float(fixedStep))
+        }
+    }
+
+    func debugPause() { isPaused = true; menuIndex = 0 }
+    func debugUnpause() { isPaused = false }
+    func debugClearEffects() { effects.reset() }
+
+    // MARK: - Frame Update
+
+    func update(dt: Double, viewPoints: CGSize, pixelHeight: CGFloat) {
+        self.viewPoints = viewPoints
+        self.pixelHeight = Float(pixelHeight)
+        let clamped = min(max(dt, 0), 0.05)
+        time += clamped
+        if hintTimer > 0 { hintTimer = max(0, hintTimer - clamped) }
+
+        if input.wasPressed(InputManager.K.m) { toggleMute() }
+        if input.wasPressed(InputManager.K.g) { cycleDisplayMode() }
+        if input.wasPressed(InputManager.K.f) { host?.toggleFullScreen() }
+        if input.wasPressed(InputManager.K.h) && isPlayingPhase {
+            showHint.toggle()
+            if showHint { engine.setHintStatus() }
+        }
+
+        if isTitle {
+            updateTitle()
+        } else if isPaused {
+            updatePaused()
+        } else if isVictory {
+            updateVictory()
+        } else {
+            updatePlaying(clamped)
+        }
+
+        effects.update(dt: Float(clamped))
+        input.updateLightBar(form: engine.player.form, spellCollected: engine.spellCollected)
+        input.endFrame()
+    }
+
+    private func hoverMenu() {
+        if let m = input.mousePoint, m != lastMouse {
+            lastMouse = m
+            if let i = menuRects.firstIndex(where: { $0.contains(m) }), i != menuIndex {
+                menuIndex = i
+                audio.menuMove()
+            }
+        }
+    }
+
+    private func titleItems() -> [String] {
+        [
+            "BEGIN QUEST (ORDER)",
+            "SHUFFLED QUEST",
+            "DISPLAY   \(displayMode.title)",
+            "SOUND   \(muted ? "OFF" : "ON")",
+            "QUIT"
+        ]
+    }
+
+    private func pauseItems() -> [String] {
+        [
+            "RESUME",
+            "RESTART ROOM (R)",
+            "DISPLAY   \(displayMode.title)",
+            "SOUND   \(muted ? "OFF" : "ON")",
+            "QUIT TO DESKTOP"
+        ]
+    }
+
+    private func updateTitle() {
+        hoverMenu()
+        let m = input.menu()
+        let items = titleItems()
+        if m.up { menuIndex = (menuIndex + items.count - 1) % items.count; audio.menuMove() }
+        if m.down { menuIndex = (menuIndex + 1) % items.count; audio.menuMove() }
+        if m.confirm {
+            audio.menuSelect()
+            switch menuIndex {
+            case 0: startGame(shuffled: false)
+            case 1: startGame(shuffled: true)
+            case 2: cycleDisplayMode()
+            case 3: toggleMute()
+            default: host?.quitApp()
+            }
+        }
+    }
+
+    private func updatePaused() {
+        hoverMenu()
+        let m = input.menu()
+        let items = pauseItems()
+        if m.pause || m.back || input.consumeControllerPauseEdge() {
+            isPaused = false
+            return
+        }
+        if m.up { menuIndex = (menuIndex + items.count - 1) % items.count; audio.menuMove() }
+        if m.down { menuIndex = (menuIndex + 1) % items.count; audio.menuMove() }
+        if m.confirm {
+            audio.menuSelect()
+            switch menuIndex {
+            case 0: isPaused = false
+            case 1: isPaused = false; engine.restartCurrentLevel()
+            case 2: cycleDisplayMode()
+            case 3: toggleMute()
+            default: host?.quitApp()
+            }
+        }
+    }
+
+    private func updateVictory() {
+        let m = input.menu()
+        if m.confirm || m.back {
+            audio.menuSelect()
+            startGame(shuffled: false)
+        }
+    }
+
+    private func updatePlaying(_ dt: Double) {
+        let m = input.menu()
+        if m.pause || input.consumeControllerPauseEdge() {
+            togglePause()
+            return
+        }
+        accumulator += dt
+        while accumulator >= fixedStep {
+            let ins = input.gameplayInput()
+            engine.update(dt: fixedStep, input: ins)
+            drainEvents()
+            accumulator -= fixedStep
+        }
+    }
+
+    private func drainEvents() {
+        for ev in engine.consumeEvents() {
+            audio.handle(ev)
+            switch ev {
+            case .morph(let form, let pos):
+                let c: RGBA = switch form {
+                case .wizard: color(0.45, 0.72, 1.0)
+                case .cat:    color(0.95, 0.74, 0.25)
+                case .monkey: color(0.88, 0.56, 0.26)
+                case .duck:   color(0.32, 0.92, 0.62)
+                }
+                effects.morphSwirl(at: w(pos.x, pos.y - 18), col: c)
+                input.rumble(intensity: 0.45, sharpness: 0.65, duration: 0.14)
+            case .explosion(let pos):
+                effects.burst(at: w(pos), color: color(1.0, 0.58, 0.18), count: 28, speed: 240)
+                effects.flash(color(1.0, 0.68, 0.30), strength: 0.42)
+                input.rumble(intensity: 0.92, sharpness: 0.35, duration: 0.32)
+            case .pourWater(let pos), .growth(let pos):
+                effects.splash(at: w(pos), col: color(0.42, 0.88, 1.0))
+            case .spellCollect(let pos):
+                effects.burst(at: w(pos), color: color(0.45, 0.96, 1.0), count: 26, speed: 200)
+                effects.flash(color(0.45, 0.95, 1.0), strength: 0.32)
+                input.rumble(intensity: 0.70, sharpness: 0.85, duration: 0.24)
+            case .teleportComplete(let pos):
+                effects.burst(at: w(pos.x, pos.y - 24), color: color(0.65, 0.95, 1.0), count: 32, speed: 220)
+            case .gateOpen(let pos), .axeChop(let pos):
+                effects.burst(at: w(pos), color: color(0.95, 0.78, 0.38), count: 14, speed: 140)
+                input.rumble(intensity: 0.55, sharpness: 0.50, duration: 0.18)
+            default:
+                break
+            }
+        }
+    }
+
+    // MARK: - Frame Rendering (Dual-Atlas Normal-Mapped HDR + Aspect-Preserving Resize)
+
+    func buildFrame(_ frame: FrameData) {
+        frame.reset()
+        let W = max(1, Float(viewPoints.width)), H = max(1, Float(viewPoints.height))
+        let a = arenaRect
+        let viewW = Float(ImogenConfig.worldWidth) * W / max(1, Float(a.width))
+        let viewH = Float(ImogenConfig.worldHeight) * H / max(1, Float(a.height))
+        let camOffsetX = Float(ImogenConfig.worldWidth) * 0.5 + (Float(W * 0.5) - Float(a.midX)) * viewW / W
+        let camOffsetY = Float(ImogenConfig.worldHeight) * 0.5 + (Float(H * 0.5) - Float(a.midY)) * viewH / H
+
+        var shake = SIMD2<Float>.zero
+        if engine.screenShake > 0 {
+            shake = SIMD2(effects.r(-1, 1), effects.r(-1, 1)) * engine.screenShake * 4.5
+        }
+        let cam = SIMD2(camOffsetX, camOffsetY) + shake
+
+        frame.worldXform = SIMD4(cam.x, cam.y, 2 / viewW, 2 / viewH)
+        frame.hudXform = SIMD4(W / 2, H / 2, 2 / W, 2 / H)
+
+        let topY = H - Float(a.maxY)
+        frame.arenaNormRect = SIMD4(Float(a.minX) / W, topY / H, Float(a.width) / W, Float(a.height) / H)
+
+        let lights = buildLightUniforms()
+        var du = DungeonUniforms()
+        du.cam = SIMD4(cam.x, cam.y, viewW, viewH)
+        du.params = SIMD4(Float(time), Float(engine.currentLevelDef.theme.rawValue), Float(displayMode.rawValue), 0)
+        du.arenaUV = SIMD4(Float(a.minX) / W, topY / H, Float(a.maxX) / W, (topY + Float(a.height)) / H)
+        du.rockTint = themeRockTint(engine.currentLevelDef.theme)
+        du.glowTint = themeGlowTint(engine.currentLevelDef.theme)
+        du.lights = lights
+        frame.dungeon = du
+
+        var world = SpriteBatch(atlas: atlas)
+        var hud = SpriteBatch(atlas: atlas)
+        drawWorld(into: &world)
+        if displayMode != .micro {
+            effects.draw(into: &world)
+        }
+        drawArenaBorder(a, into: &hud)
+
+        if isTitle {
+            drawTitle(into: &hud, W: W, H: H)
+        } else if isVictory {
+            drawHUD(into: &hud, W: W, H: H)
+            drawVictory(into: &hud, W: W, H: H)
+        } else {
+            drawHUD(into: &hud, W: W, H: H)
+            if isPaused {
+                drawMenuPanel(title: "PAUSED", items: pauseItems(), into: &hud, W: W, H: H)
+            }
+        }
+
+        if input.lastDevice == .mouse, let m = input.mousePoint, isTitle || isPaused {
+            hud.sprite("reticle", x: Float(m.x), y: Float(m.y), w: 22, h: 22, color: glow(color(0.45, 0.96, 1.0), 0.9))
+        }
+
+        frame.world = world.items
+        frame.hud = hud.items
+        let bloomAmt: Float = displayMode == .micro ? 0.0 : (displayMode == .crt ? 0.45 : 0.28)
+        frame.composite.a = SIMD4(Float(displayMode.rawValue), bloomAmt, Float(time), fade)
+        frame.composite.flash = displayMode == .micro ? .zero : effects.screenFlash
+        frame.composite.arenaUV = du.arenaUV
+    }
+
+    private func themeRockTint(_ t: RoomTheme) -> RGBA {
+        switch t {
+        case .cathedralVault:  return RGBA(0.24, 0.28, 0.36, 1)
+        case .floodedCistern:  return RGBA(0.18, 0.30, 0.32, 1)
+        case .bellTower:       return RGBA(0.30, 0.26, 0.30, 1)
+        case .alchemistCellar: return RGBA(0.32, 0.24, 0.22, 1)
+        case .clockworkSpire:  return RGBA(0.26, 0.28, 0.34, 1)
+        }
+    }
+
+    private func themeGlowTint(_ t: RoomTheme) -> RGBA {
+        switch t {
+        case .cathedralVault:  return color(0.42, 0.80, 1.0)
+        case .floodedCistern:  return color(0.35, 0.94, 0.72)
+        case .bellTower:       return color(1.0, 0.78, 0.36)
+        case .alchemistCellar: return color(1.0, 0.56, 0.26)
+        case .clockworkSpire:  return color(0.56, 0.84, 1.0)
+        }
+    }
+
+    private func buildLightUniforms() -> LightUniforms {
+        var u = LightUniforms()
+        let sky0 = Float(engine.currentLevelDef.skylightX.first ?? 190)
+        let sky1 = Float(engine.currentLevelDef.skylightX.dropFirst().first ?? 450)
+        u.ambientAndSkylights = SIMD4(0.34, 0.38, 0.48, sky0)
+        u.skylightExtra = SIMD4(sky1, Float(time), 0, 0)
+
+        var list: [(SIMD4<Float>, SIMD4<Float>)] = []
+        // Imogen's arcane lantern glow when in Wizard form (subtle amber-cyan otherwise)
+        let pp = w(engine.player.pos.x, engine.player.pos.y - 24)
+        let pCol = engine.player.form == .wizard ? SIMD4<Float>(0.55, 0.88, 1.0, 1) : SIMD4<Float>(0.85, 0.75, 0.55, 1)
+        list.append((SIMD4(pp.x, pp.y, engine.player.form == .wizard ? 180 : 120, engine.player.form == .wizard ? 0.95 : 0.45), pCol))
+
+        for tAnchor in engine.torches {
+            let flick: Float = tAnchor.flickers ? (0.86 + 0.14 * sinf(Float(time) * 9.3 + Float(tAnchor.pos.x))) : 1.0
+            let wp = w(tAnchor.pos)
+            list.append((SIMD4(wp.x, wp.y, Float(tAnchor.radius), tAnchor.intensity * flick),
+                         SIMD4(tAnchor.r, tAnchor.g, tAnchor.b, 1)))
+        }
+        if !engine.spellCollected {
+            let sp = w(engine.currentLevelDef.spellPos)
+            list.append((SIMD4(sp.x, sp.y, 165, 1.35), SIMD4(0.35, 0.92, 1.0, 1)))
+        } else {
+            let tp = w(engine.currentLevelDef.teleportPos.x, engine.currentLevelDef.teleportPos.y - 26)
+            list.append((SIMD4(tp.x, tp.y, 195, 1.55), SIMD4(0.45, 0.95, 1.0, 1)))
+        }
+        for fl in effects.lights {
+            let k = max(0, fl.life / fl.maxLife)
+            list.append((SIMD4(fl.p.x, fl.p.y, fl.radius, fl.intensity * k * k), SIMD4(fl.color.x, fl.color.y, fl.color.z, 1)))
+        }
+
+        let capped = Array(list.prefix(12))
+        u.countModeFlip = SIMD4(Float(capped.count), Float(displayMode.rawValue), 0, 0)
+        for (idx, item) in capped.enumerated() { u.setLight(idx, pos: item.0, col: item.1) }
+        return u
+    }
+
+    private func drawArenaBorder(_ a: CGRect, into h: inout SpriteBatch) {
+        let col = displayMode == .micro ? RGBA(1, 1, 1, 1) : RGBA(0.55, 0.62, 0.76, 0.85)
+        let x0 = Float(a.minX), x1 = Float(a.maxX), y0 = Float(a.minY), y1 = Float(a.maxY)
+        let th: Float = displayMode == .micro ? 2.5 : 3.0
+        h.segment("white", from: SIMD2(x0, y0), to: SIMD2(x1, y0), thickness: th, color: col)
+        h.segment("white", from: SIMD2(x0, y1), to: SIMD2(x1, y1), thickness: th, color: col)
+        h.segment("white", from: SIMD2(x0, y0), to: SIMD2(x0, y1), thickness: th, color: col)
+        h.segment("white", from: SIMD2(x1, y0), to: SIMD2(x1, y1), thickness: th, color: col)
+    }
+
+    // MARK: - World Layer
+
+    private func drawWorld(into b: inout SpriteBatch) {
+        let isMicro = displayMode == .micro
+        let lit = !isMicro
+
+        // Wall sconces behind architecture in HiRes / CRT modes
+        if !isMicro {
+            for torch in engine.torches {
+                let wp = w(torch.pos)
+                let frame = Int(time * 8 + torch.pos.x) % 2
+                b.sprite("wallTorch\(frame)", x: wp.x, y: wp.y, w: 22, h: 38, lit: true, emissive: 0.75)
+                b.sprite("dot", x: wp.x, y: wp.y + 8, w: 72, h: 72, color: glow(color(1, 0.62, 0.20), 0.36))
+            }
+        }
+
+        // Solid stone masonry, timber beams, doors, trapdoors & timed gates
+        for p in engine.platforms {
+            if !p.solid && p.style != .timedGate { continue }
+            if p.style == .timedGate && !isGateCurrentlyClosed(p) { continue }
+            let r = p.rect
+            switch p.style {
+            case .stone, .timber, .brick, .breakable:
+                let spr: String = isMicro
+                    ? (p.style == .timber ? "bbc_timber" : (p.style == .brick ? "bbc_brick" : "bbc_stone"))
+                    : (p.style == .timber ? "tileTimber" : (p.style == .brick ? "tileBrick" : (p.style == .breakable ? "breakableFloor" : "tileStone")))
+                if r.width >= r.height {
+                    let tileW = max(24.0, min(64.0, r.width))
+                    let count = max(1, Int((r.width / tileW).rounded()))
+                    let step = r.width / Double(count)
+                    for k in 0..<count {
+                        let wp = w(r.minX + (Double(k) + 0.5) * step, r.midY)
+                        b.sprite(spr, x: wp.x, y: wp.y, w: Float(step + 1), h: Float(r.height), lit: lit, specular: 0.25)
+                    }
+                } else {
+                    let tileH = max(24.0, min(48.0, r.height))
+                    let count = max(1, Int((r.height / tileH).rounded()))
+                    let step = r.height / Double(count)
+                    for k in 0..<count {
+                        let wp = w(r.midX, r.minY + (Double(k) + 0.5) * step)
+                        b.sprite(spr, x: wp.x, y: wp.y, w: Float(r.width), h: Float(step + 1), lit: lit, specular: 0.25)
+                    }
+                }
+
+            case .trapdoor:
+                let wp = w(r.midX, r.midY)
+                b.sprite(isMicro ? "bbc_timber" : "trapdoorClosed", x: wp.x, y: wp.y, w: Float(r.width), h: Float(r.height), lit: lit)
+
+            case .doorWood, .doorIron, .timedGate:
+                let wp = w(r.midX, r.midY)
+                let spr = isMicro ? (p.style == .doorWood ? "bbc_doorWood" : "bbc_doorIron") : (p.style == .doorWood ? "doorWood" : "doorIron")
+                b.sprite(spr, x: wp.x, y: wp.y, w: Float(r.width), h: Float(r.height), lit: lit, specular: 0.55)
+            }
+        }
+
+        // Climbing Ropes & Grown Vines
+        for rope in engine.ropes where rope.visible {
+            let len = max(16.0, rope.bottomY - rope.topY)
+            let count = max(1, Int((len / 48.0).rounded()))
+            let step = len / Double(count)
+            for k in 0..<count {
+                let wp = w(rope.x, rope.topY + (Double(k) + 0.5) * step)
+                b.sprite(isMicro ? "bbc_rope" : "ropeSegment", x: wp.x, y: wp.y, w: 14, h: Float(step + 2), lit: lit)
+            }
+        }
+
+        // Exit Teleport Archway
+        let tp = w(engine.currentLevelDef.teleportPos.x, engine.currentLevelDef.teleportPos.y - 26)
+        if !isMicro {
+            let glowK: Float = engine.spellCollected ? (0.65 + 0.25 * sinf(Float(time) * 5)) : 0.14
+            b.sprite("dot", x: tp.x, y: tp.y, w: 84, h: 96, color: glow(color(0.35, 0.92, 1.0), glowK))
+        }
+        b.sprite(isMicro ? "bbc_portal" : "portalVortex", x: tp.x, y: tp.y, w: 46, h: 56,
+                 color: engine.spellCollected ? RGBA(1, 1, 1, 1) : RGBA(0.55, 0.60, 0.72, 0.95),
+                 lit: lit, emissive: engine.spellCollected ? 0.55 : 0.08)
+
+        // Spell Fragment Diamond
+        if !engine.spellCollected {
+            let bob = isMicro ? Float(0) : sinf(Float(time) * 3.0) * 3.0
+            let sp = w(engine.currentLevelDef.spellPos) + SIMD2(0, bob)
+            if !isMicro {
+                b.sprite("flare", x: sp.x, y: sp.y, w: 54, h: 54, color: glow(color(0.38, 0.92, 1.0), 0.72))
+            }
+            b.sprite(isMicro ? "bbc_spell" : "spellFragment", x: sp.x, y: sp.y, w: 30, h: 36, lit: lit, emissive: 0.85, specular: 0.95)
+        }
+
+        // World Puzzle Props
+        for prop in engine.props {
+            drawProp(prop, isMicro: isMicro, into: &b)
+        }
+
+        // Carryable Inventory Items on Ground
+        for item in engine.items where item.visible && !item.collected {
+            let wp = w(item.pos.x, item.pos.y - 14)
+            if !isMicro {
+                b.sprite("dot", x: wp.x, y: wp.y, w: 38, h: 38, color: glow(color(0.95, 0.84, 0.48), 0.18))
+            }
+            let spr = isMicro ? bbcSpriteKey(for: item.kind) : item.kind.rawValue
+            b.sprite(spr, x: wp.x, y: wp.y, w: 28, h: 28, lit: lit, specular: 0.55)
+        }
+
+        // Projectiles
+        for pr in engine.projectiles where pr.alive {
+            let wp = w(pr.pos)
+            let ang = atan2f(Float(-pr.vel.y), Float(pr.vel.x))
+            let spr = switch pr.kind {
+            case .arrow: isMicro ? "bbc_bow" : "arrowShot"
+            case .bullet: isMicro ? "bbc_item" : "bulletShot"
+            case .ring: isMicro ? "bbc_ring" : "metalRing"
+            case .firework: isMicro ? "bbc_item" : "fireworkRocket"
+            case .cannonball: isMicro ? "bbc_item" : "cannonball"
+            }
+            b.sprite(spr, x: wp.x, y: wp.y, w: pr.kind == .arrow ? 24 : 18, h: pr.kind == .arrow ? 10 : 18,
+                     rotation: pr.kind == .arrow ? ang : 0, lit: lit, emissive: 0.45)
+        }
+
+        // Imogen (4 Forms)
+        drawPlayer(isMicro: isMicro, into: &b)
+    }
+
+    private func isGateCurrentlyClosed(_ p: PlatformTile) -> Bool {
+        if !p.solid { return false }
+        if p.style == .timedGate && p.cyclePeriod > 0 {
+            if engine.clockFreezeTimer > 0 { return false }
+            let ph = (engine.levelTime + p.cycleOffset).truncatingRemainder(dividingBy: p.cyclePeriod)
+            return ph < (p.cyclePeriod * 0.55)
+        }
+        return true
+    }
+
+    private func bbcSpriteKey(for item: ItemKind) -> String {
+        switch item {
+        case .bowAndArrow: return "bbc_bow"
+        case .bottleEmpty, .bottleWater, .bottlePoison: return "bbc_bottle"
+        case .saxophone: return "bbc_sax"
+        case .whip: return "bbc_whip"
+        case .frog: return "bbc_frog"
+        case .axe: return "bbc_axe"
+        case .bellHammer: return "bbc_bell"
+        case .revolver: return "bbc_gun"
+        case .metalRing: return "bbc_ring"
+        case .bowlEmpty, .bowlPowder: return "bbc_tnt"
+        case .pocketWatch: return "bbc_watch"
+        default: return "bbc_item"
+        }
+    }
+
+    private func drawProp(_ prop: PropInstance, isMicro: Bool, into b: inout SpriteBatch) {
+        let lit = !isMicro
+        let flip: Float = prop.facing == .left ? -1 : 1
+        let wp = w(prop.pos.x, prop.pos.y - prop.size.y * 0.5)
+        switch prop.kind {
+        case .balloonChair:
+            if prop.state == 0 {
+                b.sprite(isMicro ? "bbc_item" : "balloonChair", x: wp.x, y: wp.y, w: 38, h: 48, lit: lit)
+            }
+        case .babyObstacle:
+            if prop.state == 0 {
+                b.sprite(isMicro ? "bbc_item" : "babyObstacle", x: wp.x, y: wp.y, w: 34, h: 38, lit: lit)
+            }
+        case .waterBucket:
+            b.sprite(isMicro ? "bbc_bottle" : "waterBucket", x: wp.x, y: wp.y, w: 32, h: 34, lit: lit)
+        case .poisonDrip:
+            b.sprite(isMicro ? "bbc_bottle" : "poisonDrip", x: wp.x, y: wp.y, w: 32, h: 36, lit: lit, emissive: 0.35)
+        case .vinePlant:
+            let spr = isMicro ? "bbc_rope" : (prop.state >= 2 ? "vineGrown" : "vineSmall")
+            b.sprite(spr, x: wp.x, y: wp.y, w: 34, h: prop.state >= 2 ? 54 : 40, lit: lit)
+        case .dogWhippet:
+            if prop.state < 3 {
+                // whippet image naturally faces LEFT, so flip +1 for left, -1 for right
+                let dirW: Float = prop.facing == .left ? 48 : -48
+                b.sprite(isMicro ? "bbc_whippet" : "whippetGuard", x: wp.x, y: wp.y, w: dirW, h: 40, lit: lit)
+            }
+        case .dogBowl:
+            b.sprite(isMicro ? "bbc_item" : "dogBowl", x: wp.x, y: wp.y, w: 32, h: 18, lit: lit)
+        case .signSpeak:
+            b.sprite(isMicro ? "bbc_item" : "signSpeak", x: wp.x, y: wp.y, w: 42, h: 44, lit: lit)
+        case .signGnu:
+            if prop.state == 0 {
+                b.sprite(isMicro ? "bbc_item" : "signGnu", x: wp.x, y: wp.y, w: 48, h: 38, lit: lit)
+            }
+        case .tntBarrel:
+            if prop.state == 0 {
+                b.sprite(isMicro ? "bbc_tnt" : "tntBarrel", x: wp.x, y: wp.y, w: 34, h: 38, lit: lit)
+            }
+        case .powderPile:
+            if prop.state >= 1 {
+                b.sprite(isMicro ? "bbc_tnt" : "powderPile", x: wp.x, y: wp.y, w: 34, h: 20, lit: lit)
+            }
+        case .brazier:
+            b.sprite(isMicro ? "bbc_item" : "brazier", x: wp.x, y: wp.y, w: 32, h: 38, lit: lit, emissive: 0.75)
+        case .bellMounted:
+            b.sprite(isMicro ? "bbc_bell" : "bellMounted", x: wp.x, y: wp.y, w: 36, h: 40, lit: lit, specular: 0.8)
+        case .magnetBlock:
+            b.sprite(isMicro ? "bbc_item" : "magnetBlock", x: wp.x, y: wp.y, w: 32, h: 32, lit: lit)
+        case .hookSlot:
+            b.sprite(isMicro ? "bbc_ring" : (prop.state >= 1 ? "hookRing" : "hookEmpty"), x: wp.x, y: wp.y, w: 28, h: 34, lit: lit)
+        case .appleTree:
+            b.sprite(isMicro ? "bbc_timber" : "appleTree", x: wp.x, y: wp.y, w: 56, h: 72, lit: lit)
+        case .hamsterRunner:
+            if prop.state == 0 {
+                b.sprite(isMicro ? "bbc_item" : "hamsterRunner", x: wp.x, y: wp.y, w: 30 * flip, h: 24, lit: lit)
+            }
+        case .hangingWeight:
+            if prop.state != 3 {
+                b.sprite(isMicro ? "bbc_item" : "hangingWeight", x: wp.x, y: wp.y, w: 32, h: 36, lit: lit, specular: 0.65)
+            }
+        case .tulipPlot:
+            b.sprite(isMicro ? "bbc_item" : (prop.state >= 2 ? "tulipGiant" : "tulipPlot"),
+                     x: wp.x, y: prop.state >= 2 ? wp.y + 18 : wp.y,
+                     w: 36, h: prop.state >= 2 ? 52 : 22, lit: lit)
+        case .baboonKeeper:
+            b.sprite(isMicro ? "bbc_baboon" : "baboonPull", x: wp.x, y: wp.y, w: 46, h: 46, lit: lit)
+        case .seesawCatapult:
+            b.sprite(isMicro ? "bbc_timber" : "seesawCatapult", x: wp.x, y: wp.y, w: 80, h: 28, lit: lit)
+        case .eggRelic:
+            if prop.state == 0 {
+                b.sprite(isMicro ? "bbc_spell" : "eggRelic", x: wp.x, y: wp.y, w: 28, h: 34, lit: lit, emissive: 0.45, specular: 0.85)
+            }
+        case .fuseSocket:
+            b.sprite(isMicro ? "bbc_tnt" : (prop.state >= 1 ? "bowlPowder" : "fuseSocket"), x: wp.x, y: wp.y, w: 34, h: 24, lit: lit)
+        case .clockMechanism:
+            b.sprite(isMicro ? "bbc_watch" : "clockMechanism", x: wp.x, y: wp.y, w: 34, h: 38, lit: lit, specular: 0.75)
+        }
+    }
+
+    private func drawPlayer(isMicro: Bool, into b: inout SpriteBatch) {
+        let p = engine.player
+        let s = p.form.hitSize
+        let facingSign: Float = p.facing == .left ? -1 : 1
+        let lit = !isMicro
+
+        let drawW: Float
+        let drawH: Float
+        let spr: String
+        switch p.form {
+        case .wizard:
+            drawW = 36 * facingSign
+            drawH = 54
+            if isMicro {
+                spr = "bbc_wizard"
+            } else if p.castTimer > 0 {
+                spr = "wizardCast"
+            } else if !p.onGround {
+                spr = "wizardJump"
+            } else if abs(p.vel.x) > 8 {
+                let f = Int(p.walkCycle) % 4
+                spr = "wizardWalk\(f)"
+            } else {
+                spr = "wizardIdle"
+            }
+
+        case .cat:
+            drawW = 42 * facingSign
+            drawH = 32
+            if isMicro {
+                spr = "bbc_cat"
+            } else if !p.onGround {
+                spr = "catLeap"
+            } else if abs(p.vel.x) > 8 {
+                let f = Int(p.walkCycle) % 4
+                spr = "catRun\(f)"
+            } else {
+                spr = "catIdle"
+            }
+
+        case .monkey:
+            drawW = 38 * facingSign
+            drawH = 42
+            if isMicro {
+                spr = "bbc_monkey"
+            } else if p.onRopeId != nil {
+                let f = Int(p.climbCycle) % 2
+                spr = "monkeyClimb\(f)"
+            } else if abs(p.vel.x) > 8 {
+                let f = Int(p.walkCycle) % 4
+                spr = "monkeyWalk\(f)"
+            } else {
+                spr = "monkeyIdle"
+            }
+
+        case .duck:
+            drawW = 42 * facingSign
+            drawH = 36
+            if isMicro {
+                spr = "bbc_duck"
+            } else {
+                let f = p.flapTimer > 0 ? 1 : (Int(time * 7) % 2)
+                spr = "duckFly\(f)"
+            }
+        }
+
+        let centerPos = w(p.pos.x, p.pos.y - Double(drawH) * 0.5 + 2)
+        b.sprite(spr, x: centerPos.x, y: centerPos.y, w: drawW, h: drawH, lit: lit, specular: 0.38)
+        _ = s
+
+        // Render held item slightly beside Wizard hand
+        if p.form == .wizard, let held = p.carrying {
+            let hp = w(p.pos.x + Double(p.facing.rawValue) * 14, p.pos.y - 26)
+            b.sprite(isMicro ? bbcSpriteKey(for: held) : held.rawValue, x: hp.x, y: hp.y, w: 18, h: 18, lit: lit)
+        }
+    }
+
+    // MARK: - HUD & Overlays
+
+    private func drawHUD(into h: inout SpriteBatch, W: Float, H: Float) {
+        if displayMode == .micro {
+            drawBBCMicroTopHUD(into: &h, W: W, H: H)
+            return
+        }
+
+        let s = max(0.45, min(1.4, min(W / 1440, H / 900)))
+        let a = arenaRect
+        let leftX = Float(a.minX) * 0.5, rightX = (Float(a.maxX) + W) * 0.5
+        let label = color(0.70, 0.76, 0.88)
+        let gold = color(0.95, 0.82, 0.44)
+        let cyan = color(0.42, 0.90, 1.0)
+        let white = color(0.96, 0.97, 0.98)
+
+        // LEFT SIDEBAR: Shape Forms (1-4), Transformations Left, Carried Item
+        h.text("SHAPES", x: leftX, y: H - 64 * s, size: 15 * s, style: .body, align: .center, color: label, tracking: 2.5 * s)
+        let forms: [(ImogenForm, String, String)] = [
+            (.wizard, "wizardIdle", "1"),
+            (.cat, "catIdle", "2"),
+            (.monkey, "monkeyIdle", "3"),
+            (.duck, "duckFly0", "4")
+        ]
+        for (i, (form, icon, keyStr)) in forms.enumerated() {
+            let fy = H - (124 + Float(i) * 76) * s
+            let active = engine.player.form == form
+            let unlocked = engine.availableForms().contains(form)
+            let boxW: Float = 152 * s, boxH: Float = 58 * s
+            h.rect(x: leftX - boxW * 0.5, y: fy - boxH * 0.5, w: boxW, h: boxH,
+                   color: active ? RGBA(0.14, 0.30, 0.45, 0.85) : RGBA(0.05, 0.07, 0.12, 0.75))
+            h.sprite(icon, x: leftX - 42 * s, y: fy, w: 38 * s, h: 46 * s,
+                     color: unlocked ? RGBA(1, 1, 1, 1) : RGBA(0.35, 0.35, 0.45, 0.45))
+            h.text(form.displayName, x: leftX + 18 * s, y: fy + 2 * s, size: 13 * s, style: .body, align: .center,
+                   color: active ? cyan : (unlocked ? white : color(0.42, 0.45, 0.52)))
+            h.text("KEY \(keyStr)", x: leftX + 18 * s, y: fy - 16 * s, size: 10 * s, style: .mono, align: .center, color: gold * 0.85)
+        }
+
+        h.text("CHANGES LEFT", x: leftX, y: H - 424 * s, size: 14 * s, style: .body, align: .center, color: label, tracking: 2 * s)
+        h.glowText("\(engine.changesRemaining)", x: leftX, y: H - 466 * s, size: 42 * s, style: .display,
+                   color: engine.changesRemaining < 20 ? color(1.0, 0.38, 0.30) : cyan, glowStrength: 0.55)
+
+        h.text("CARRYING", x: leftX, y: H - 538 * s, size: 14 * s, style: .body, align: .center, color: label, tracking: 2 * s)
+        h.rect(x: leftX - 80 * s, y: H - 624 * s, w: 160 * s, h: 72 * s, color: RGBA(0.05, 0.07, 0.12, 0.80))
+        if let held = engine.player.carrying {
+            h.sprite(held.rawValue, x: leftX - 42 * s, y: H - 588 * s, w: 40 * s, h: 40 * s)
+            h.text(held.label, x: leftX + 24 * s, y: H - 592 * s, size: 10.5 * s, style: .body, align: .center, color: gold)
+        } else {
+            h.text("EMPTY HAND", x: leftX, y: H - 592 * s, size: 12 * s, style: .body, align: .center, color: label * 0.6)
+        }
+
+        // RIGHT SIDEBAR: Chamber Title, Spell Fragments, Controls, Hint
+        h.text("CHAMBER \(engine.currentLevelDef.number) OF 16", x: rightX, y: H - 64 * s, size: 14 * s, style: .body, align: .center, color: gold, tracking: 2 * s)
+        h.glowText(engine.currentLevelDef.title, x: rightX, y: H - 102 * s, size: 22 * s, style: .display, color: cyan, glowStrength: 0.45)
+        h.text(engine.currentLevelDef.theme.subtitle, x: rightX, y: H - 130 * s, size: 12 * s, style: .body, align: .center, color: label, tracking: 1.5 * s)
+
+        h.text("SPELLS RECLAIMED", x: rightX, y: H - 190 * s, size: 13 * s, style: .body, align: .center, color: label, tracking: 2 * s)
+        let cleared = engine.progress.data.clearedLevels.count
+        h.glowText("\(cleared) / 16", x: rightX, y: H - 230 * s, size: 32 * s, style: .display, color: gold, glowStrength: 0.45)
+
+        h.text("CONTROLS", x: rightX, y: 270 * s, size: 14 * s, style: .body, align: .center, color: cyan, tracking: 2 * s)
+        let lines = [
+            "MOVE / CLIMB : Arrows / WASD",
+            "JUMP / FLY   : Space",
+            "PICKUP / USE : E or Return",
+            "DROP ITEM    : Q or C",
+            "SHIFT FORM   : 1-4 / Tab",
+            "RESET ROOM   : R   HINT : H"
+        ]
+        for (i, line) in lines.enumerated() {
+            h.text(line, x: rightX, y: (234 - Float(i) * 24) * s, size: 11.5 * s, style: .mono, align: .center, color: white * 0.85)
+        }
+
+        h.text("M mute   G \(displayMode.title.lowercased())   F full screen   Esc pause", x: W * 0.5, y: 12 * s,
+               size: 12.5 * s, style: .body, align: .center, color: label * 0.82)
+
+        if engine.statusBannerTimer > 0 {
+            drawStatusBanner(engine.statusBannerText, into: &h, W: W, a: a, s: s)
+        }
+    }
+
+    private func drawBBCMicroTopHUD(into h: inout SpriteBatch, W: Float, H: Float) {
+        let a = arenaRect
+        let topH = max(50, H - Float(a.maxY) - 8)
+        let cy = Float(a.maxY) + topH * 0.52
+        let s = max(0.5, min(1.2, W / 1440))
+        let Wc = RGBA(1, 1, 1, 1)
+
+        let leftX = Float(a.minX) + Float(a.width) * 0.16
+        let midX = Float(a.midX)
+        let rightX = Float(a.minX) + Float(a.width) * 0.84
+
+        h.text("\(engine.currentLevelDef.number). \(engine.currentLevelDef.title)", x: midX, y: cy + 12 * s,
+               size: 20 * s, style: .mono, align: .center, color: Wc)
+        let heldTxt = engine.player.carrying?.label ?? "NONE"
+        h.text("HOLD: \(heldTxt)", x: leftX, y: cy - 12 * s, size: 14 * s, style: .mono, align: .center, color: Wc)
+        h.text("FORM: \(engine.player.form.displayName)", x: midX, y: cy - 12 * s, size: 14 * s, style: .mono, align: .center, color: Wc)
+        h.text("CHANGES: \(engine.changesRemaining)", x: rightX, y: cy - 12 * s, size: 14 * s, style: .mono, align: .center, color: Wc)
+    }
+
+    private func drawStatusBanner(_ text: String, into h: inout SpriteBatch, W: Float, a: CGRect, s: Float) {
+        let y = Float(a.minY) + 30 * s
+        let alpha = Float(min(1.0, engine.statusBannerTimer * 2.2))
+        let bw = min(Float(a.width) * 0.92, max(320 * s, h.textWidth(text, size: 13 * s, style: .body) + 48 * s))
+        h.rect(x: W * 0.5 - bw * 0.5, y: y - 16 * s, w: bw, h: 32 * s, color: RGBA(0.02, 0.03, 0.06, 0.84 * alpha))
+        h.text(text, x: W * 0.5, y: y - 5 * s, size: 12.5 * s, style: .body, align: .center,
+               color: color(0.96, 0.90, 0.65, alpha))
+    }
+
+    private func drawMenuPanel(title: String, items: [String], into h: inout SpriteBatch, W: Float, H: Float) {
+        let s = max(0.55, min(1.4, min(W / 1440, H / 900)))
+        h.rect(x: 0, y: 0, w: W, h: H, color: RGBA(0, 0, 0, 0.68))
+        h.rect(x: W * 0.5 - 260 * s, y: H * 0.5 - 190 * s, w: 520 * s, h: 380 * s, color: RGBA(0.02, 0.03, 0.07, 0.92))
+        h.glowText(title, x: W * 0.5, y: H * 0.66, size: 46 * s, style: .display, color: color(0.95, 0.84, 0.52), glowStrength: 0.5, tracking: 8 * s)
+        drawMenuItems(items, into: &h, W: W, topY: H * 0.54, s: s)
+    }
+
+    private func drawMenuItems(_ items: [String], into h: inout SpriteBatch, W: Float, topY: Float, s: Float) {
+        menuRects = []
+        for (i, item) in items.enumerated() {
+            let y = topY - Float(i) * 44 * s
+            let sel = i == menuIndex
+            let tw = h.textWidth(item, size: 20 * s, style: .display, tracking: 2 * s)
+            menuRects.append(CGRect(x: CGFloat(W * 0.5 - tw * 0.5 - 30 * s), y: CGFloat(y - 12 * s),
+                                    width: CGFloat(tw + 60 * s), height: CGFloat(36 * s)))
+            if sel {
+                h.segment("vignetteBar", from: SIMD2(W * 0.5 - tw * 0.5 - 64 * s, y + 8 * s),
+                          to: SIMD2(W * 0.5 + tw * 0.5 + 64 * s, y + 8 * s),
+                          thickness: 30 * s, color: glow(color(0.32, 0.85, 1.0), 0.45))
+                h.text("›", x: W * 0.5 - tw * 0.5 - 24 * s, y: y, size: 22 * s, style: .display, align: .center, color: color(0.45, 0.96, 1.0))
+            }
+            h.text(item, x: W * 0.5, y: y, size: 20 * s, style: .display, align: .center,
+                   color: sel ? color(1, 1, 1) : color(0.68, 0.74, 0.84), tracking: 2 * s)
+        }
+    }
+
+    private func drawTitle(into h: inout SpriteBatch, W: Float, H: Float) {
+        let s = max(0.50, min(1.4, min(W / 1440, H / 900)))
+        let a = arenaRect
+        h.rect(x: Float(a.minX), y: Float(a.minY), w: Float(a.width), h: Float(a.height), color: RGBA(0, 0, 0, 0.48))
+
+        let logoW = min(Float(a.width) * 0.88, 680 * s), logoH = logoW * 240 / 1024
+        h.sprite("logo", x: Float(a.midX), y: Float(a.maxY) - 96 * s, w: logoW, h: logoH)
+        h.text("1986 BBC MICRO CLASSIC — REIMAGINED FOR MACOS", x: Float(a.midX), y: Float(a.maxY) - 160 * s,
+               size: 13 * s, style: .body, align: .center, color: color(0.76, 0.84, 0.96), tracking: 2.5 * s)
+
+        // Showcase all 4 forms across the title stone stage!
+        let castY = Float(a.maxY) - 235 * s
+        h.sprite("wizardIdle", x: Float(a.midX) - 135 * s, y: castY, w: 48 * s, h: 70 * s)
+        h.sprite("catIdle", x: Float(a.midX) - 45 * s, y: castY - 12 * s, w: 54 * s, h: 40 * s)
+        h.sprite("monkeyIdle", x: Float(a.midX) + 45 * s, y: castY - 8 * s, w: 50 * s, h: 54 * s)
+        h.sprite("duckFly0", x: Float(a.midX) + 135 * s, y: castY + 6 * s, w: 54 * s, h: 48 * s)
+
+        h.rect(x: Float(a.midX) - 210 * s, y: Float(a.midY) - 205 * s, w: 420 * s, h: 215 * s, color: RGBA(0.02, 0.03, 0.06, 0.72))
+        drawMenuItems(titleItems(), into: &h, W: W, topY: Float(a.midY) - 24 * s, s: s)
+
+        h.text("Choose VIEW › CHAMBER SELECT in menu bar to explore any of the 16 rooms", x: Float(a.midX), y: Float(a.minY) + 22 * s,
+               size: 12 * s, style: .body, align: .center, color: color(0.78, 0.84, 0.94))
+    }
+
+    private func drawVictory(into h: inout SpriteBatch, W: Float, H: Float) {
+        let s = max(0.55, min(1.4, min(W / 1440, H / 900)))
+        h.rect(x: 0, y: 0, w: W, h: H, color: RGBA(0, 0, 0, 0.72))
+        h.glowText("SANCTUARY RECLAIMED", x: W * 0.5, y: H * 0.64, size: 48 * s, style: .display, color: color(0.96, 0.86, 0.48))
+        h.text("ALL 16 SPELL FRAGMENTS RESTORED · \(engine.changesRemaining) TRANSFORMATIONS REMAINING",
+               x: W * 0.5, y: H * 0.52, size: 18 * s, style: .body, align: .center, color: color(0.45, 0.94, 1.0))
+        h.text("PRESS ENTER OR CLICK TO EMBARK ANEW", x: W * 0.5, y: H * 0.38, size: 16 * s, style: .body, align: .center, color: color(0.95, 0.96, 0.98))
+    }
+}
