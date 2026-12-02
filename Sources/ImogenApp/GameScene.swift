@@ -50,6 +50,8 @@ final class GameScene {
     private var passwordCancelRect: CGRect = .zero
     private var statusCloseRect: CGRect = .zero
     private var catStillTimer: Double = 0
+    private var wizardLastFacing: Facing = .right
+    private var wizardTurnTimer: Double = 0
     private var menuIndex: Int = 0
     private var menuRects: [CGRect] = []
     private var lastMouse: CGPoint?
@@ -126,6 +128,8 @@ final class GameScene {
         bbcIconPointerIndex = nil
         pendingIconMorph = nil
         catStillTimer = 0
+        wizardTurnTimer = 0
+        wizardLastFacing = .right
         showHint = false
         menuIndex = 0
         audio.setMusicEnabled(true)
@@ -141,6 +145,8 @@ final class GameScene {
         bbcIconPointerIndex = nil
         pendingIconMorph = nil
         catStillTimer = 0
+        wizardTurnTimer = 0
+        wizardLastFacing = .right
         showHint = false
         engine.jumpToLevel(number)
     }
@@ -369,6 +375,19 @@ final class GameScene {
             catStillTimer += clamped
         } else {
             catStillTimer = 0
+        }
+
+        if isPlayingPhase && !isPaused && !showInstructions && !showPasswordPrompt && !showStatusOverlay &&
+            engine.player.form == .wizard {
+            if engine.player.facing != wizardLastFacing {
+                wizardLastFacing = engine.player.facing
+                wizardTurnTimer = 0.095
+            } else if wizardTurnTimer > 0 {
+                wizardTurnTimer = max(0, wizardTurnTimer - clamped)
+            }
+        } else {
+            wizardTurnTimer = 0
+            wizardLastFacing = engine.player.facing
         }
 
         let sceneActs = input.consumeSceneActions()
@@ -1181,10 +1200,9 @@ final class GameScene {
         var xOffset: Double = 0
         switch p.form {
         case .wizard:
-            // Preserve true natural 96:176 hero ratio & ~14.5% BBC playfield height ratio
-            drawW = (isMicro ? 44 : 46) * facingSign
-            drawH = isMicro ? 64 : 84
             if isMicro {
+                drawW = 44 * facingSign
+                drawH = 64
                 if p.castTimer > 0 {
                     spr = "bbc_wizard_cast"
                 } else if abs(p.vel.x) > 8 {
@@ -1193,15 +1211,22 @@ final class GameScene {
                 } else {
                     spr = "bbc_wizard_idle"
                 }
-            } else if p.castTimer > 0 {
-                spr = "wizardCast"
-            } else if !p.onGround {
-                spr = "wizardJump"
-            } else if abs(p.vel.x) > 8 {
-                let f = Int(p.walkCycle) % 4
-                spr = "wizardWalk\(f)"
             } else {
-                spr = "wizardIdle"
+                // Preserve exact 172:176 hero ratio at 84px height so boots, cloak & outstretched staff never distort or clip
+                drawW = 82 * facingSign
+                drawH = 84
+                if p.castTimer > 0 {
+                    spr = "wizardCast"
+                } else if !p.onGround {
+                    spr = "wizardJump"
+                } else if wizardTurnTimer > 0 {
+                    spr = "wizardTurn"
+                } else if abs(p.vel.x) > 8 {
+                    let f = Int(p.walkCycle) % 6
+                    spr = "wizardWalk\(f)"
+                } else {
+                    spr = "wizardIdle"
+                }
             }
 
         case .cat:
@@ -1331,7 +1356,7 @@ final class GameScene {
             h.rect(x: leftX - boxW * 0.5, y: fy - boxH * 0.5, w: boxW, h: boxH,
                    color: active ? RGBA(0.14, 0.30, 0.45, 0.85) : RGBA(0.05, 0.07, 0.12, 0.75))
             let (iconW, iconH): (Float, Float) = switch form {
-            case .wizard: (28 * s, 48 * s)
+            case .wizard: (46 * s, 48 * s)
             case .cat:    (48 * s, 32 * s)
             case .monkey: (46 * s, 36 * s)
             case .duck:   (42 * s, 36 * s)
@@ -1455,7 +1480,7 @@ final class GameScene {
                          color: unlocked ? color(0.45, 0.96, 1.0) : color(0.95, 0.42, 0.32))
             }
             let (mW, mH): (Float, Float) = switch form {
-            case .wizard: (28 * s, 48 * s)
+            case .wizard: (46 * s, 48 * s)
             case .cat:    (52 * s, 34 * s)
             case .monkey: (48 * s, 38 * s)
             case .duck:   (44 * s, 38 * s)
@@ -1805,7 +1830,7 @@ final class GameScene {
 
         // Showcase all 4 forms across the title stone stage!
         let castY = Float(a.maxY) - 224 * s
-        h.sprite("wizardIdle", x: Float(a.midX) - 135 * s, y: castY, w: 48 * s, h: 70 * s)
+        h.sprite("wizardIdle", x: Float(a.midX) - 135 * s, y: castY, w: 74 * s, h: 76 * s)
         h.sprite("catIdle", x: Float(a.midX) - 45 * s, y: castY - 11 * s, w: 62 * s, h: 42 * s)
         h.sprite("monkeyIdle", x: Float(a.midX) + 45 * s, y: castY - 9 * s, w: 68 * s, h: 52 * s)
         h.sprite("duckFly0", x: Float(a.midX) + 135 * s, y: castY + 6 * s, w: 54 * s, h: 48 * s)

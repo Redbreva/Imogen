@@ -470,6 +470,9 @@ public final class ImogenEngine {
             if player.form == .cat {
                 // Lock 8-frame gait directly to ~68px two-step stride length to prevent paw sliding
                 player.walkCycle += movedX / 8.5
+            } else if player.form == .wizard {
+                // Lock 6-frame bipedal gait directly to ~57px two-step stride length
+                player.walkCycle += movedX / 9.5
             } else {
                 player.walkCycle += dt * 7.0
             }

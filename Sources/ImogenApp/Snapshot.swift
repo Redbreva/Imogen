@@ -177,5 +177,11 @@ enum Snapshot {
         scene.debugSetCatStillTimer(3.0)
         shoot("20_cat_rest_hd")
         scene.debugSetCatStillTimer(0)
+
+        // Refined Wizard Stride Showcase on Level 1 Balloonacy (Modern HD)
+        scene.displayMode = .modern
+        scene.engine.jumpToLevel(1, playingImmediately: true)
+        scene.debugPump(seconds: 0.42, input: InputState(right: true))
+        shoot("21_wizard_walk_hd")
     }
 }
