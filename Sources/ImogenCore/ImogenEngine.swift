@@ -392,8 +392,9 @@ public final class ImogenEngine {
             player.onRopeId = nil
         }
 
-        // Standard horizontal speed + jump/flight
-        player.vel.x = moveX * player.form.moveSpeed
+        // Standard horizontal speed (Cat keeps brisk airborne chasm-leap velocity while grounded stride stays unhurried) + jump/flight
+        let horizSpeed = player.onGround ? player.form.moveSpeed : player.form.airMoveSpeed
+        player.vel.x = moveX * horizSpeed
 
         if player.form.canFly {
             if input.jumpPressed {
@@ -412,6 +413,7 @@ public final class ImogenEngine {
         }
 
         // Move X and resolve solid walls/doors
+        let startX = player.pos.x
         let size = player.form.hitSize
         player.pos.x += player.vel.x * dt
         var box = player.rect
@@ -463,10 +465,16 @@ public final class ImogenEngine {
         player.pos.y = max(24 + size.y, min(ImogenConfig.worldHeight, player.pos.y))
 
         // Footstep rhythm & Seesaw catapult bounce!
-        if player.onGround && abs(player.vel.x) > 10 {
-            player.walkCycle += dt * (player.form == .cat ? 9.5 : 7.0)
+        let movedX = abs(player.pos.x - startX)
+        if player.onGround && movedX > 0.05 {
+            if player.form == .cat {
+                // Lock 8-frame gait directly to ~68px two-step stride length to prevent paw sliding
+                player.walkCycle += movedX / 8.5
+            } else {
+                player.walkCycle += dt * 7.0
+            }
             footstepAccum += dt
-            if footstepAccum >= (player.form == .cat ? 0.24 : 0.34) {
+            if footstepAccum >= (player.form == .cat ? 0.28 : 0.34) {
                 footstepAccum = 0
                 events.append(.footstep(player.form))
             }

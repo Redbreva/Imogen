@@ -15,10 +15,14 @@ QA_PATH = Path("/tmp/cat_vid_frames/cat_cutouts_qa.png")
 
 FRAME_SPEC = {
     "catIdle": 6,
-    "catRun0": 30,
-    "catRun1": 36,
-    "catRun2": 44,
-    "catRun3": 50,
+    "catRun0": 46,
+    "catRun1": 50,
+    "catRun2": 56,
+    "catRun3": 58,
+    "catRun4": 62,
+    "catRun5": 64,
+    "catRun6": 68,
+    "catRun7": 70,
     "catLeap": 98,
     "catFall": 104,
     "catSit": 186,

@@ -1211,7 +1211,7 @@ final class GameScene {
                 if !p.onGround {
                     spr = "bbc_cat_leap"
                 } else if abs(p.vel.x) > 8 {
-                    let f = Int(p.walkCycle) % 4
+                    let f = Int(p.walkCycle * 0.5) % 4
                     spr = "bbc_cat_run\(f)"
                 } else {
                     spr = "bbc_cat_idle"
@@ -1222,7 +1222,7 @@ final class GameScene {
                 if !p.onGround {
                     spr = (p.vel.y < 35.0) ? "catLeap" : "catFall"
                 } else if abs(p.vel.x) > 8 {
-                    let f = Int(p.walkCycle) % 4
+                    let f = Int(p.walkCycle) % 8
                     spr = "catRun\(f)"
                 } else if catStillTimer >= 2.15 {
                     spr = "catRest"

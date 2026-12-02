@@ -652,7 +652,9 @@ def main() -> None:
     cat_frames = {
         k: Image.open(cat_dir / f"{k}.png").convert("RGBA")
         for k in [
-            "catIdle", "catRun0", "catRun1", "catRun2", "catRun3",
+            "catIdle",
+            "catRun0", "catRun1", "catRun2", "catRun3",
+            "catRun4", "catRun5", "catRun6", "catRun7",
             "catLeap", "catFall", "catSit", "catRest",
         ]
     }

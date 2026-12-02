@@ -81,9 +81,16 @@ public enum ImogenForm: String, CaseIterable, Codable, Sendable {
     public var moveSpeed: Double {
         switch self {
         case .wizard: return 132.0
-        case .cat: return 196.0
+        case .cat: return 142.0
         case .monkey: return 156.0
         case .duck: return 172.0
+        }
+    }
+
+    public var airMoveSpeed: Double {
+        switch self {
+        case .cat: return 196.0
+        default: return moveSpeed
         }
     }
 

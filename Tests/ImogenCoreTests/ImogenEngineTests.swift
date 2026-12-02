@@ -46,8 +46,8 @@ final class ImogenEngineTests: XCTestCase {
         XCTAssertEqual(engine.player.form, .cat)
         XCTAssertEqual(engine.changesRemaining, 149)
 
-        // Walk slightly right out from beneath leftLow so Cat leap isn't headroom-capped
-        for _ in 0..<45 { engine.update(dt: 1.0 / 60.0, input: InputState(right: true)) }
+        // Walk right out from beneath leftLow so Cat leap isn't headroom-capped
+        while engine.player.pos.x < 215 { engine.update(dt: 1.0 / 60.0, input: InputState(right: true)) }
         // Cat jumps significantly higher than Wizard
         engine.update(dt: 1.0 / 60.0, input: InputState(jumpPressed: true, jumpHeld: true))
         var catPeakY = engine.player.pos.y
