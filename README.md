@@ -1,35 +1,46 @@
-# Imogen (macOS Native Edition)
+# Imogen (macOS Native Edition) — v2.0
 
 A standalone, native macOS recreation of Michael St. Aubyn's landmark 1986 BBC Micro / Micro Power puzzle-platformer **Imogen**, built in Swift with **AppKit**, **Metal**, **AVFoundation**, **GameController**, and **CoreHaptics** — zero external dependencies.
 
-**Imogen** lets you guide the amnesiac wizard **Imogen** through all **16 puzzle chambers** — shifting dynamically between **Wizard**, **Cat**, **Monkey**, and **Duck** forms out of a shared pool of **150 transformations** to reclaim every Spell Fragment — with a dark-fantasy 2.5D normal-mapped HDR **Modern HD** visual overhaul alongside an **Arcade CRT** filter and a near pixel-perfect 1986 **BBC Micro Mode 4** monochrome mode.
+**Imogen** lets you guide the amnesiac wizard **Imogen** through all **16 puzzle chambers** — shifting dynamically between **Wizard**, **Cat**, **Monkey**, and **Duck** forms out of a shared pool of **150 transformations** to reclaim every Spell Fragment — with a dark-fantasy 2.5D normal-mapped HDR **Modern HD** visual overhaul alongside an **Arcade CRT** filter and a pixel-authentic 1986 **BBC Micro Mode 4** cyan/yellow mode.
 
 ## Gallery
 
-| Title Screen | 1. Balloonacy (Modern HD) | 2. Dripping Stuff (Modern HD) |
+| Title Screen | 1. Balloonacy (Modern HD) | Arcane Morph Wheel (DualSense) |
 |---|---|---|
-| ![Title Screen](docs/00_title.png) | ![Balloonacy](docs/01_balloonacy_hd.png) | ![Dripping Stuff](docs/02_dripping_hd.png) |
+| ![Title Screen](docs/00_title.png) | ![Balloonacy](docs/01_balloonacy_hd.png) | ![Morph Wheel](docs/11_morph_wheel.png) |
 
-| 4. Saxophobia (Cat Form) | 14. Duck Egg Blues (Monkey Form) | Arcade CRT Mode |
+| Wizard Stride (Modern HD) | Cat Mid-Leap (Modern HD) | Monkey Rope Climb (Modern HD) |
 |---|---|---|
-| ![Saxophobia](docs/03_saxophobia_hd.png) | ![Duck Egg Blues](docs/04_duck_egg_hd.png) | ![Arcade CRT](docs/06_crt.png) |
+| ![Wizard Walk](docs/21_wizard_walk_hd.png) | ![Cat Leap](docs/19_cat_leap_hd.png) | ![Monkey Climb](docs/18_monkey_climb_hd.png) |
 
-| BBC Micro Mode 4 | Compact 4:3 Resized Window | |
+| Duck Wingbeat (Modern HD) | 1986 BBC BASIC Manual | BBC Micro Mode 4 |
 |---|---|---|
-| ![BBC Micro Mode 4](docs/07_bbc_micro_mode4.png) | ![Resized Window](docs/10_resized_4x3.png) | |
+| ![Duck Flight](docs/22_duck_flight_hd.png) | ![Instructions Manual](docs/12_instructions_hd.png) | ![BBC Micro Mode 4](docs/07_bbc_micro_mode4.png) |
+
+## What's New in v2.0
+
+- **Full Multi-Frame Hero & Creature Animations**:
+  - **Wizard (10 frames)**: 6-frame distance-locked bipedal walk cycle, dedicated jump and cyan-flare casting poses, and a 3/4-front pivot turn when reversing direction.
+  - **Cat (13 frames)**: 8-frame full-stride walk/run cycle locked to paw travel, mid-leap/fall poses, and idle sit/curled-rest states.
+  - **Monkey (10 frames)**: Multi-frame walk, leap, and 4-frame hand-over-hand rope climbing with automatic top-of-ledge mantling.
+  - **Mallard Duck (6 frames)**: Full continuous wingbeat cycle with dynamic flap cadence and unclipped webbed-foot/wingtip framing.
+- **Crystal-Clear HiRes Lighting & PS5-Grade Prop Overhaul**:
+  - Removed hazy fullscreen glare in favor of crisp normal-mapped masonry, painterly dark-fantasy inventory relics/furniture/trees, and a high-contrast macOS Dock AppIcon.
+- **Pixel-Authentic 1986 BBC Micro Mode 4 (`G` or View Menu)**:
+  - Authentic cyan/yellow BBC Mode 4 sprite-to-playfield scaling, top status HUD with interactive **Save (`F5`)**, **Music (`M`)**, **Password Warp (`?` / `/`)**, and **Status Info (`!`)** icons, plus nearest-neighbor rendering and SN76489 3-channel + LFSR noise audio.
+- **PS5 DualSense & Xbox One Bluetooth Controller Support**:
+  - Native `GameController` + `CoreHaptics` support featuring a zero-waste **Arcane Morph Wheel** (`L1`/`R1` / `LB`/`RB` + Left Stick) and instant **Quick Morph** chords (`L2`/`LT` + Face Buttons), plus reactive DualSense lightbar feedback.
+- **In-Game 1986 BBC BASIC Manual & Level Hints (`I` / `P` / `H`)**:
+  - Browse the original 1986 instructions book (in Modern HD parchment or authentic BBC Mode 7 Teletext) from the Title screen, Pause menu, or Help menu, warp via all 16 classic room passwords (`P`), and toggle word-wrapped chamber hints (`H`) in both HiRes and BBC Micro modes.
 
 ## Key Features
 
-- **PS5-2027 Dark-Fantasy Visuals & Dual-Atlas 2.5D Lighting**:
-  - Painterly dark-fantasy hero sprites (**Wizard**, obsidian **Cat**, Capuchin **Monkey**, Mallard **Duck**, brindle **Whippet Guard Hound**, and **Baboon**) paired with carved gothic masonry, oak beams, wrought iron, and weathered bronze props.
-  - Every Modern HD sprite carries a paired tangent-space normal map lit in real time by up to **12 dynamic lights** (flickering wall torches, Imogen's arcane lantern glow, Spell Fragment crystals, portal archways, and volumetric moonlight shafts streaming through gothic cathedral windows) inside an `rgba16Float` HDR Metal bloom + ACES filmic pipeline.
-- **Authentic 1986 BBC Micro Mode 4 (`G` or View Menu)**:
-  - Switches live to crisp 1-bit `#FFFFFF` monochrome line-art sprites on a `#000000` Mode 4 canvas with nearest-neighbor sampling, authentic top status header, and SN76489 3-channel square + LFSR noise SFX.
-- **Reworked 48 kHz macOS Audio Engine**:
-  - Real-time stereo chamber score featuring pipe organ, plucked harp/lute arpeggios, cathedral reverb, and form-specific / puzzle-specific acoustic SFX in HiRes modes.
 - **All 16 Classic Chambers**:
   - *Balloonacy*, *Dripping Stuff*, *Whip-It*, *Saxophobia*, *Down and Out*, *Gnu Problem*, *Pavlov Was Here*, *Tender Hooks*, *Applesource*, *Hamster Jam*, *Follow-Me*, *Baboonacy*, *See-Sword*, *Duck Egg Blues*, *Fireworks*, and *Time Flies*.
-  - Playable in **Classic Order**, **Authentic Shuffled Quest**, or direct **Chamber Select** (`View > Chamber Select`), with per-room reset (`R`) and optional Hint Scroll (`H`).
+  - Playable in **Classic Order**, **Authentic Shuffled Quest**, or direct **Chamber Select** (`View > Chamber Select`), with per-room reset (`R`) and word-wrapped Hint Scroll (`H`).
+- **48 kHz Stereo Chamber Score**:
+  - Real-time `AVAudioEngine` pipe-organ and harp/lute music with cathedral reverb and form/item-specific SFX in HiRes/CRT, switching live to authentic BBC SN76489 synthesis in BBC Micro mode.
 - **Aspect-Preserving Resizable Window**:
   - Resize freely down to `800×600` or toggle fullscreen (`F`) — the `640×512` (`5:4`) arena preserves exact 1:1 framing with zero clipping.
 
@@ -40,8 +51,8 @@ A standalone, native macOS recreation of Michael St. Aubyn's landmark 1986 BBC M
 - **Pick Up / Use Item**: `E` or `Return` (when standing)
 - **Drop Carried Item**: `Q` or `C`
 - **Shift Form**: `1` Wizard, `2` Cat, `3` Monkey, `4` Duck (`Tab` cycles)
-- **Room Controls**: `R` Reset Room, `H` Toggle Hint, `G` Cycle Display Mode, `M` Mute, `F` Fullscreen, `Esc` / `P` Pause
-- **Controllers**: Full DualSense / Xbox Wireless support with CoreHaptics rumble and form-reactive lightbar.
+- **Tools & Shortcuts**: `H` Toggle Hint, `I` Instructions Manual, `P` / `/` Password Warp, `R` Reset Room, `G` Cycle Display Mode, `F5` Save Checkpoint, `F9` Load Checkpoint, `M` Mute, `F` Fullscreen, `Esc` Pause
+- **Controllers (PS5 DualSense / Xbox Wireless)**: Hold `L1`/`R1` (`LB`/`RB`) + Left Stick for Morph Wheel, or `L2` (`LT`) + Face Buttons for Quick Morph; hold `Create`/`View` to Reset Room
 
 ## Building & Testing
 
