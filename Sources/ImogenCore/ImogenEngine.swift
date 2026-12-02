@@ -471,13 +471,18 @@ public final class ImogenEngine {
                 // Lock 8-frame gait directly to ~68px two-step stride length to prevent paw sliding
                 player.walkCycle += movedX / 8.5
             } else if player.form == .wizard {
-                // Lock 6-frame bipedal gait directly to ~57px two-step stride length
-                player.walkCycle += movedX / 9.5
+                // Lock 6-frame bipedal gait to ~126px two-step stride (~6.3 fps / ~0.48s per step at 132 px/s)
+                player.walkCycle += movedX / 21.0
             } else {
                 player.walkCycle += dt * 7.0
             }
             footstepAccum += dt
-            if footstepAccum >= (player.form == .cat ? 0.28 : 0.34) {
+            let stepInterval = switch player.form {
+            case .cat: 0.28
+            case .wizard: 0.48
+            default: 0.34
+            }
+            if footstepAccum >= stepInterval {
                 footstepAccum = 0
                 events.append(.footstep(player.form))
             }
