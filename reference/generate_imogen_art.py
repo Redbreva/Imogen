@@ -667,7 +667,11 @@ def main() -> None:
             "wizardJump", "wizardCast", "wizardTurn",
         ]
     }
-    raw_duck = fit_hero(clean_cutout(Image.open(CUT_DIR / "duck.png"), SRC_DIR / "duck.jpg"), (140, 118), pad_bottom=2)
+    duck_dir = SRC_DIR / "duck"
+    duck_frames = {
+        k: Image.open(duck_dir / f"{k}.png").convert("RGBA")
+        for k in ["duckFly0", "duckFly1", "duckFly2", "duckFly3", "duckFly4", "duckFly5"]
+    }
     raw_whippet = fit_hero(clean_cutout(Image.open(CUT_DIR / "whippet.png"), SRC_DIR / "whippet.jpg"), (156, 112), pad_bottom=2)
     raw_baboon = fit_hero(clean_cutout(Image.open(CUT_DIR / "baboon.png"), SRC_DIR / "baboon.jpg"), (136, 126), pad_bottom=2)
 
@@ -678,8 +682,7 @@ def main() -> None:
 
         **monkey_frames,
 
-        "duckFly0": raw_duck,
-        "duckFly1": deform_stride(raw_duck, scale_y=0.86, bob_y=4),
+        **duck_frames,
 
         "whippetGuard": raw_whippet,
         "whippetRetreat": deform_stride(raw_whippet, lean_deg=-6.0, leg_shear=-8.0),

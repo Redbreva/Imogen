@@ -52,6 +52,7 @@ final class GameScene {
     private var catStillTimer: Double = 0
     private var wizardLastFacing: Facing = .right
     private var wizardTurnTimer: Double = 0
+    private var duckWingPhase: Double = 0
     private var menuIndex: Int = 0
     private var menuRects: [CGRect] = []
     private var lastMouse: CGPoint?
@@ -130,6 +131,7 @@ final class GameScene {
         catStillTimer = 0
         wizardTurnTimer = 0
         wizardLastFacing = .right
+        duckWingPhase = 0
         showHint = false
         menuIndex = 0
         audio.setMusicEnabled(true)
@@ -147,6 +149,7 @@ final class GameScene {
         catStillTimer = 0
         wizardTurnTimer = 0
         wizardLastFacing = .right
+        duckWingPhase = 0
         showHint = false
         engine.jumpToLevel(number)
     }
@@ -263,9 +266,29 @@ final class GameScene {
         for _ in 0..<steps {
             time += fixedStep
             engine.update(dt: fixedStep, input: ins)
+            advanceDuckWingPhase(fixedStep)
             drainEvents()
             effects.update(dt: Float(fixedStep))
         }
+    }
+
+    private func advanceDuckWingPhase(_ dt: Double) {
+        guard isPlayingPhase && !isPaused && !showInstructions && !showPasswordPrompt && !showStatusOverlay &&
+              engine.player.form == .duck else {
+            duckWingPhase = 0
+            return
+        }
+        let wingRate: Double
+        if engine.player.flapTimer > 0 {
+            wingRate = 15.0
+        } else if !engine.player.onGround {
+            wingRate = 8.5
+        } else if abs(engine.player.vel.x) > 8 {
+            wingRate = 7.5
+        } else {
+            wingRate = 4.5
+        }
+        duckWingPhase = (duckWingPhase + dt * wingRate).truncatingRemainder(dividingBy: 6.0)
     }
 
     func debugPause() { isPaused = true; menuIndex = 0 }
@@ -389,6 +412,7 @@ final class GameScene {
             wizardTurnTimer = 0
             wizardLastFacing = engine.player.facing
         }
+        advanceDuckWingPhase(clamped)
 
         let sceneActs = input.consumeSceneActions()
         if sceneActs.cycleDisplay { cycleDisplayMode() }
@@ -1294,13 +1318,16 @@ final class GameScene {
             }
 
         case .duck:
-            drawW = (isMicro ? 46 : 64) * facingSign
-            drawH = isMicro ? 44 : 54
             if isMicro {
+                drawW = 46 * facingSign
+                drawH = 44
                 let f = p.flapTimer > 0 ? 1 : (Int(time * 7) % 2)
                 spr = "bbc_duck_fly\(f)"
             } else {
-                let f = p.flapTimer > 0 ? 1 : (Int(time * 7) % 2)
+                // Preserve exact 172:160 wingbeat sheet ratio so full upstroke/downstroke wingtips & webbed feet stay unclipped
+                drawW = 74 * facingSign
+                drawH = 68
+                let f = Int(duckWingPhase) % 6
                 spr = "duckFly\(f)"
             }
         }
@@ -1359,7 +1386,7 @@ final class GameScene {
             case .wizard: (46 * s, 48 * s)
             case .cat:    (48 * s, 32 * s)
             case .monkey: (46 * s, 36 * s)
-            case .duck:   (42 * s, 36 * s)
+            case .duck:   (44 * s, 41 * s)
             }
             h.sprite(icon, x: leftX - 42 * s, y: fy, w: iconW, h: iconH,
                      color: unlocked ? RGBA(1, 1, 1, 1) : RGBA(0.35, 0.35, 0.45, 0.45))
@@ -1483,7 +1510,7 @@ final class GameScene {
             case .wizard: (46 * s, 48 * s)
             case .cat:    (52 * s, 34 * s)
             case .monkey: (48 * s, 38 * s)
-            case .duck:   (44 * s, 38 * s)
+            case .duck:   (46 * s, 43 * s)
             }
             h.sprite(icon, x: mx, y: my + 9 * s, w: mW, h: mH,
                      color: unlocked ? RGBA(1, 1, 1, 1) : RGBA(0.35, 0.35, 0.45, 0.40))
@@ -1833,7 +1860,7 @@ final class GameScene {
         h.sprite("wizardIdle", x: Float(a.midX) - 135 * s, y: castY, w: 74 * s, h: 76 * s)
         h.sprite("catIdle", x: Float(a.midX) - 45 * s, y: castY - 11 * s, w: 62 * s, h: 42 * s)
         h.sprite("monkeyIdle", x: Float(a.midX) + 45 * s, y: castY - 9 * s, w: 68 * s, h: 52 * s)
-        h.sprite("duckFly0", x: Float(a.midX) + 135 * s, y: castY + 6 * s, w: 54 * s, h: 48 * s)
+        h.sprite("duckFly0", x: Float(a.midX) + 135 * s, y: castY + 6 * s, w: 58 * s, h: 54 * s)
 
         h.rect(x: Float(a.midX) - 210 * s, y: Float(a.midY) - 224 * s, w: 420 * s, h: 242 * s, color: RGBA(0.02, 0.03, 0.06, 0.76))
         drawMenuItems(titleItems(), into: &h, W: W, topY: Float(a.midY) - 14 * s, s: s, rowSpacing: 36)

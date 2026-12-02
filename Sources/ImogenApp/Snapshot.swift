@@ -183,5 +183,13 @@ enum Snapshot {
         scene.engine.jumpToLevel(1, playingImmediately: true)
         scene.debugPump(seconds: 0.42, input: InputState(right: true))
         shoot("21_wizard_walk_hd")
+
+        // Refined Duck 6-Frame Flight Showcase on Level 16 Time Flies (Modern HD)
+        scene.displayMode = .modern
+        scene.engine.jumpToLevel(16, playingImmediately: true)
+        scene.debugPump(seconds: 0.05, input: InputState(morphTo: .duck))
+        scene.debugPump(seconds: 0.05, input: InputState(right: true, jumpPressed: true))
+        scene.debugPump(seconds: 0.17, input: InputState(right: true))
+        shoot("22_duck_flight_hd")
     }
 }
