@@ -56,8 +56,16 @@ A standalone, native macOS recreation of Michael St. Aubyn's landmark 1986 BBC M
 
 ## Building & Testing
 
+Everything builds outside iCloud Drive, in `~/Developer/Builds/Imogen` (`IMOGEN_BUILD_DIR` to change it).
+
 ```zsh
-swift test
+./run_tests.sh
 ./bundle_app.sh
-open "Imogen.app"
+open ~/Developer/Builds/Imogen/Imogen.app
+```
+
+Make release packages (DMG, zip, checksums in `~/Developer/Builds/Imogen/dist/`):
+
+```zsh
+./package_release.sh 2.0
 ```
