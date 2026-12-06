@@ -69,3 +69,7 @@ Make release packages (DMG, zip, checksums in `~/Developer/Builds/Imogen/dist/`)
 ```zsh
 ./package_release.sh 2.0
 ```
+
+## User Guide
+
+The illustrated user guide, `Imogen_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on). The guide is built from `docs/guide/Imogen_UserGuide.md` by `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`, and Swift to check the page layout): the PDF is not kept in the repository, and `./package_release.sh` rebuilds it.

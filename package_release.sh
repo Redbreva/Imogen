@@ -1,6 +1,7 @@
 #!/bin/zsh
 # Builds Imogen.app and packages it for a GitHub release:
 #   ~/Developer/Builds/Imogen/dist/Imogen-v<version>-macOS-arm64.dmg, .zip and SHA256SUMS-v<version>.txt
+# Both downloads hold the app and its PDF user guide, built here from docs/guide/.
 # Usage: ./package_release.sh 2.0
 # Outside iCloud Drive (IMOGEN_BUILD_DIR to change it), as bundle_app.sh builds.
 set -euo pipefail
@@ -14,15 +15,20 @@ APP="$BUILD_DIR/Imogen.app"
 
 ./bundle_app.sh
 
+# The user guide is built, not kept in git: it goes beside the app in both downloads.
+python3 docs/guide/build_guide.py
+GUIDE="Imogen_UserGuide.pdf"
+
 mkdir -p "$DIST"
 rm -f "$DIST/${NAME}.zip" "$DIST/${NAME}.dmg" "$DIST/SHA256SUMS-v${VERSION}.txt"
 
-(cd "$BUILD_DIR" && ditto -c -k --norsrc --keepParent "Imogen.app" "$DIST/${NAME}.zip")
-
 STAGE="$(mktemp -d)"
-ditto --norsrc --noextattr "$APP" "$STAGE/Imogen.app"
-ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname "Imogen ${VERSION}" -srcfolder "$STAGE" -ov -format UDZO -fs HFS+ "$DIST/${NAME}.dmg" >/dev/null
+mkdir -p "$STAGE/$NAME"
+ditto --norsrc --noextattr "$APP" "$STAGE/$NAME/Imogen.app"
+cp "$GUIDE" "$STAGE/$NAME/"
+(cd "$STAGE" && ditto -c -k --norsrc --noextattr --keepParent "$NAME" "$DIST/${NAME}.zip")
+ln -s /Applications "$STAGE/$NAME/Applications"
+hdiutil create -volname "Imogen ${VERSION}" -srcfolder "$STAGE/$NAME" -ov -format UDZO -fs HFS+ "$DIST/${NAME}.dmg" >/dev/null
 rm -rf "$STAGE"
 
 (cd "$DIST" && shasum -a 256 "${NAME}.dmg" "${NAME}.zip" > "SHA256SUMS-v${VERSION}.txt")
