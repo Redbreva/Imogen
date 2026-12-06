@@ -21,7 +21,7 @@ struct InstructionPage {
 }
 
 /// Faithful 12-page digital manual transcribed from Michael St Aubyn's 1986 BBC BASIC instructions
-/// (`Imogen Instructions in BBC BASIC.txt`) plus a modern macOS / DualSense / Xbox quick reference.
+/// (`reference/Imogen Instructions in BBC BASIC.txt`) plus a modern macOS / DualSense / Xbox quick reference.
 enum InstructionsBook {
     static let passwordsPageIndex = 11
 

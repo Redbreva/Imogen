@@ -18,6 +18,15 @@ A standalone, native macOS recreation of Michael St. Aubyn's landmark 1986 BBC M
 |---|---|---|
 | ![Duck Flight](docs/22_duck_flight_hd.png) | ![Instructions Manual](docs/12_instructions_hd.png) | ![BBC Micro Mode 4](docs/07_bbc_micro_mode4.png) |
 
+## Downloads
+
+| Release | What | Files |
+|---|---|---|
+| **v2.0** | Current version (this code) | `Imogen-v2.0-macOS-arm64.dmg`, `Imogen-v2.0-macOS-arm64.zip` |
+| **v1.0** | First release | `Imogen-v1.0-macOS-arm64.dmg`, `Imogen-v1.0-macOS-arm64.zip` |
+
+Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Imogen.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
+
 ## What's New in v2.0
 
 - **Full Multi-Frame Hero & Creature Animations**:
@@ -54,6 +63,12 @@ A standalone, native macOS recreation of Michael St. Aubyn's landmark 1986 BBC M
 - **Tools & Shortcuts**: `H` Toggle Hint, `I` Instructions Manual, `P` / `/` Password Warp, `R` Reset Room, `G` Cycle Display Mode, `F5` Save Checkpoint, `F9` Load Checkpoint, `M` Mute, `F` Fullscreen, `Esc` Pause
 - **Controllers (PS5 DualSense / Xbox Wireless)**: Hold `L1`/`R1` (`LB`/`RB`) + Left Stick for Morph Wheel, or `L2` (`LT`) + Face Buttons for Quick Morph; hold `Create`/`View` to Reset Room
 
+## User Guide
+
+The illustrated user guide, `Imogen_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on).
+
+It is built from `docs/guide/Imogen_UserGuide.md` by `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`, and Swift to check the page layout). Edit the Markdown, not the PDF: the PDF is not kept in the repository, and `./package_release.sh` rebuilds it.
+
 ## Building & Testing
 
 Everything builds outside iCloud Drive, in `~/Developer/Builds/Imogen` (`IMOGEN_BUILD_DIR` to change it).
@@ -70,6 +85,14 @@ Make release packages (DMG, zip, checksums in `~/Developer/Builds/Imogen/dist/`)
 ./package_release.sh 2.0
 ```
 
-## User Guide
+## Project Structure
 
-The illustrated user guide, `Imogen_UserGuide.pdf`, is packed beside the app in the release downloads (from the next release on). The guide is built from `docs/guide/Imogen_UserGuide.md` by `python3 docs/guide/build_guide.py` (it needs `wordcraft-cli`, and Swift to check the page layout): the PDF is not kept in the repository, and `./package_release.sh` rebuilds it.
+| Path | What |
+|---|---|
+| `Sources/ImogenCore/` | The game: engine (`ImogenEngine.swift`), the 16 chambers (`LevelData.swift`), saved progress |
+| `Sources/ImogenApp/` | The Mac app: Metal renderer and shaders (`Renderer.swift`, `Shaders.swift`), art and sprite atlas, screens and effects, audio, input, app icon and `--snapshot`, the original sprite bank (`SpriteBankData.swift`) and the in-game manual (`InstructionsBook.swift`) |
+| `Tests/ImogenCoreTests/` | The tests |
+| `reference/` | The 1986 instructions in BBC BASIC, and the art sources and scripts behind the sprites |
+| `assets/` | The app icon |
+| `docs/` | The gallery pictures, and `guide/` (the user guide's source) |
+| `bundle_app.sh`, `run_tests.sh`, `package_release.sh` | Build the app, run the tests, make the release downloads |
