@@ -219,4 +219,18 @@ final class ImogenEngineTests: XCTestCase {
         XCTAssertTrue(engine.player.onGround)
         XCTAssertEqual(engine.player.pos.y, 204.0, accuracy: 0.5)
     }
+
+    func testReturnToTitleResetsPhaseAndChanges() {
+        let engine = makeTempEngine()
+        engine.startNewQuest(shuffled: true, startLevel: 1)
+        engine.jumpToLevel(3, playingImmediately: true)
+        engine.update(dt: 1.0 / 60.0, input: InputState(morphTo: .cat))
+        XCTAssertLessThan(engine.changesRemaining, ImogenConfig.initialChanges)
+
+        engine.returnToTitle()
+        XCTAssertEqual(engine.phase, .title)
+        XCTAssertEqual(engine.currentLevelDef.number, 1)
+        XCTAssertEqual(engine.changesRemaining, ImogenConfig.initialChanges)
+        XCTAssertEqual(engine.statusBannerText, "")
+    }
 }

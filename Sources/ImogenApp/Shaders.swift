@@ -17,7 +17,7 @@ vertex FSOut fullscreenVertex(uint vid [[vertex_id]]) {
 }
 
 struct LightUniforms {
-    float4 countModeFlip;          // lightCount, mode (0 modern, 1 crt, 2 micro), flipX, 0
+    float4 countModeFlip;          // lightCount, mode (0 modern, 2 micro), flipX, 0
     float4 ambientAndSkylights;    // ambR, ambG, ambB, skyX0
     float4 skylightExtra;          // skyX1, time, 0, 0
     float4 lightPos[12];           // worldX, worldY (Y-up), radius, intensity
@@ -117,11 +117,15 @@ fragment float4 spriteFragment(
     return float4(lit, base.a);
 }
 
+fragment float4 overlayFragment(SpriteOut in [[stage_in]], texture2d<float> albedoAtlas [[texture(0)]], sampler s [[sampler(0)]]) {
+    return albedoAtlas.sample(s, in.uv) * in.color;
+}
+
 // ---------------------------------------------------------------- Gothic Cathedral Cavern Backdrop
 
 struct DungeonUniforms {
     float4 cam;       // cx, cy, viewW, viewH
-    float4 params;    // time, theme (0..4), mode (0 modern, 1 crt, 2 micro), 0
+    float4 params;    // time, theme (0..4), mode (0 modern, 2 micro), 0
     float4 arenaUV;   // minU, minV, maxU, maxV
     float4 rockTint;
     float4 glowTint;
@@ -159,14 +163,7 @@ fragment float4 dungeonFragment(FSOut in [[stage_in]], constant DungeonUniforms&
 
     bool outside = in.uv.x < u.arenaUV.x || in.uv.x > u.arenaUV.z || in.uv.y < u.arenaUV.y || in.uv.y > u.arenaUV.w;
     if (outside || w.x < 0.0 || w.x > 640.0 || w.y < 0.0 || w.y > 512.0) {
-        if (mode == 2) {
-            return float4(0.0, 0.0, 0.0, 1.0);
-        }
-        float2 guv = float2(in.uv.x * u.cam.z / 48.0, in.uv.y * u.cam.w / 48.0);
-        float2 cell = abs(fract(guv) - 0.5);
-        float line = 1.0 - smoothstep(0.48, 0.50, max(cell.x, cell.y));
-        float3 surround = float3(0.014, 0.015, 0.020) + u.glowTint.rgb * (0.008 * (1.0 - line));
-        return float4(surround, 1.0);
+        return float4(0.0, 0.0, 0.0, 1.0);
     }
 
     // Authentic 1986 BBC Micro Mode 4: iconic bright phosphor cyan playfield (#8BFDFF -> linear)
@@ -174,7 +171,7 @@ fragment float4 dungeonFragment(FSOut in [[stage_in]], constant DungeonUniforms&
         return float4(0.258, 0.982, 1.0, 1.0);
     }
 
-    // Modern HD / CRT: Crystal-Clear Warm Carved Gothic Stonework (zero foggy streaks or mist)
+    // Hi-Res: Crystal-Clear Warm Carved Gothic Stonework (zero foggy streaks or mist)
     float2 bw = float2(w.x * 0.022, w.y * 0.044);
     float row = floor(bw.y);
     float shift = fmod(row, 2.0) * 0.5;
@@ -248,7 +245,7 @@ float3 aces(float3 x) {
 }
 
 struct CompositeU {
-    float4 a;       // mode (0 modern, 1 crt, 2 micro), bloom, time, fade
+    float4 a;       // mode (0 modern, 2 micro), bloom, time, fade
     float4 res;     // w, h, 0, 0
     float4 flash;   // r, g, b, 0
     float4 arenaUV; // minU, minV, maxU, maxV
@@ -261,7 +258,6 @@ fragment float4 compositeFragment(FSOut in [[stage_in]],
                                   constant CompositeU& u [[buffer(0)]]) {
     float2 uv = in.uv;
     int mode = int(u.a.x + 0.5);
-    bool inArena = uv.x >= u.arenaUV.x && uv.x <= u.arenaUV.z && uv.y >= u.arenaUV.y && uv.y <= u.arenaUV.w;
 
     if (mode == 2) {
         // Bypass ACES so authentic BBC Micro Yellow (#FEFB39) & Cyan (#8BFDFF) stay razor-pure
@@ -269,21 +265,10 @@ fragment float4 compositeFragment(FSOut in [[stage_in]],
         return float4(col, 1.0);
     }
 
-    if (mode == 1 && inArena) {
-        float2 c = (uv - 0.5) * 2.0;
-        uv = 0.5 + (c * (1.0 + 0.024 * dot(c, c))) * 0.5;
-    }
-
     float3 hdr = scene.sample(s, uv).rgb + bloom.sample(s, uv).rgb * u.a.y;
     hdr += u.flash.rgb;
 
     float3 col = aces(hdr);
-    if (mode == 1 && inArena) {
-        float scan = 0.84 + 0.16 * sin(uv.y * u.res.y * 3.14159);
-        float px = fmod(floor(uv.x * u.res.x), 3.0);
-        float3 mask = px < 1.0 ? float3(1.06, 0.90, 0.90) : (px < 2.0 ? float3(0.90, 1.06, 0.90) : float3(0.90, 0.90, 1.06));
-        col *= scan * mask * 1.08;
-    }
 
     float vig = smoothstep(1.40, 0.42, length(uv - 0.5) * 1.35);
     col *= mix(0.94, 1.0, vig);

@@ -73,6 +73,16 @@ public final class ImogenEngine {
         loadLevel(number: levelOrder[questIndex], keepPhase: playingImmediately ? .playing : .levelIntro(timer: 1.5))
     }
 
+    public func returnToTitle() {
+        shuffledMode = false
+        levelOrder = Array(1...16)
+        questIndex = 0
+        changesRemaining = ImogenConfig.initialChanges
+        totalQuestTime = 0
+        loadLevel(number: 1, keepPhase: .title)
+        clearStatusBanner()
+    }
+
     public func restartCurrentLevel() {
         changesRemaining = max(1, levelEntryChanges)
         loadLevel(number: currentLevelDef.number, keepPhase: .playing)
@@ -145,7 +155,7 @@ public final class ImogenEngine {
     @discardableResult
     public func loadCheckpoint() -> Bool {
         guard let savedLevel = progress.data.savedLevelNumber else {
-            setStatus("NO SAVED POSITION YET — CLICK DISC OR PRESS F5 TO SAVE", duration: 3.0)
+            setStatus("NO SAVED POSITION YET — CLICK DISC OR PRESS CMD+S TO SAVE", duration: 3.0)
             return false
         }
         changesRemaining = max(1, progress.data.savedChangesRemaining ?? ImogenConfig.initialChanges)

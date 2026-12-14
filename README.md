@@ -1,57 +1,57 @@
-# Imogen (macOS Native Edition) — v2.0
+# Imogen (macOS Native Edition) — v2.1
 
 A standalone, native macOS recreation of Michael St. Aubyn's landmark 1986 BBC Micro / Micro Power puzzle-platformer **Imogen**, built in Swift with **AppKit**, **Metal**, **AVFoundation**, **GameController**, and **CoreHaptics** — zero external dependencies.
 
-**Imogen** lets you guide the amnesiac wizard **Imogen** through all **16 puzzle chambers** — shifting dynamically between **Wizard**, **Cat**, **Monkey**, and **Duck** forms out of a shared pool of **150 transformations** to reclaim every Spell Fragment — with a dark-fantasy 2.5D normal-mapped HDR **Modern HD** visual overhaul alongside an **Arcade CRT** filter and a pixel-authentic 1986 **BBC Micro Mode 4** cyan/yellow mode.
+**Imogen** lets you guide the amnesiac wizard **Imogen** through all **16 puzzle chambers** — shifting dynamically between **Wizard**, **Cat**, **Monkey**, and **Duck** forms out of a shared pool of **150 transformations** to reclaim every Spell Fragment — in a fixed `4:3` BBC-style frame with the twelve red function keys (`F1`–`F12`), switching live between a dark-fantasy 2.5D normal-mapped HDR **Hi-Res** mode and a pixel-authentic 1986 **BBC Micro Mode 4** cyan/yellow mode.
 
 ## Gallery
 
-| Title Screen | 1. Balloonacy (Modern HD) | Arcane Morph Wheel (DualSense) |
+| Title Screen (Hi-Res) | Title Screen (BBC Micro) | 1. Balloonacy (Hi-Res) |
 |---|---|---|
-| ![Title Screen](docs/00_title.png) | ![Balloonacy](docs/01_balloonacy_hd.png) | ![Morph Wheel](docs/11_morph_wheel.png) |
+| ![Title Screen](docs/00_title.png) | ![Title Screen BBC Micro](docs/01_title_micro.png) | ![Balloonacy](docs/02_balloonacy_hd.png) |
 
-| Wizard Stride (Modern HD) | Cat Mid-Leap (Modern HD) | Monkey Rope Climb (Modern HD) |
+| Arcane Morph Wheel (DualSense) | Wizard Stride (Hi-Res) | Cat Mid-Leap (Hi-Res) |
 |---|---|---|
-| ![Wizard Walk](docs/21_wizard_walk_hd.png) | ![Cat Leap](docs/19_cat_leap_hd.png) | ![Monkey Climb](docs/18_monkey_climb_hd.png) |
+| ![Morph Wheel](docs/11_morph_wheel.png) | ![Wizard Walk](docs/21_wizard_walk_hd.png) | ![Cat Leap](docs/19_cat_leap_hd.png) |
 
-| Duck Wingbeat (Modern HD) | 1986 BBC BASIC Manual | BBC Micro Mode 4 |
+| Monkey Rope Climb (Hi-Res) | Duck Wingbeat (Hi-Res) | BBC Micro Mode 4 |
 |---|---|---|
-| ![Duck Flight](docs/22_duck_flight_hd.png) | ![Instructions Manual](docs/12_instructions_hd.png) | ![BBC Micro Mode 4](docs/07_bbc_micro_mode4.png) |
+| ![Monkey Climb](docs/18_monkey_climb_hd.png) | ![Duck Flight](docs/22_duck_flight_hd.png) | ![BBC Micro Mode 4](docs/07_bbc_micro_mode4.png) |
+
+| 1986 BBC BASIC Manual | Controls (`F6`) | Chambers & Passwords (`F7`) |
+|---|---|---|
+| ![Instructions Manual](docs/12_instructions_hd.png) | ![Controls](docs/10_controls.png) | ![Chambers & Passwords](docs/15_chambers.png) |
 
 ## Downloads
 
 | Release | What | Files |
 |---|---|---|
-| **v2.0** | Current version (this code) | `Imogen-v2.0-macOS-arm64.dmg`, `Imogen-v2.0-macOS-arm64.zip` |
+| **v2.1** | Current version (this code) | `Imogen-v2.1-macOS-arm64.dmg`, `Imogen-v2.1-macOS-arm64.zip` |
+| **v2.0** | Previous release | `Imogen-v2.0-macOS-arm64.dmg`, `Imogen-v2.0-macOS-arm64.zip` |
 | **v1.0** | First release | `Imogen-v1.0-macOS-arm64.dmg`, `Imogen-v1.0-macOS-arm64.zip` |
 
-Both are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Imogen.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
+All are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Imogen.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.0
+## What's New in v2.1
 
-- **Full Multi-Frame Hero & Creature Animations**:
-  - **Wizard (10 frames)**: 6-frame distance-locked bipedal walk cycle, dedicated jump and cyan-flare casting poses, and a 3/4-front pivot turn when reversing direction.
-  - **Cat (13 frames)**: 8-frame full-stride walk/run cycle locked to paw travel, mid-leap/fall poses, and idle sit/curled-rest states.
-  - **Monkey (10 frames)**: Multi-frame walk, leap, and 4-frame hand-over-hand rope climbing with automatic top-of-ledge mantling.
-  - **Mallard Duck (6 frames)**: Full continuous wingbeat cycle with dynamic flap cadence and unclipped webbed-foot/wingtip framing.
-- **Crystal-Clear HiRes Lighting & PS5-Grade Prop Overhaul**:
-  - Removed hazy fullscreen glare in favor of crisp normal-mapped masonry, painterly dark-fantasy inventory relics/furniture/trees, and a high-contrast macOS Dock AppIcon.
-- **Pixel-Authentic 1986 BBC Micro Mode 4 (`G` or View Menu)**:
-  - Authentic cyan/yellow BBC Mode 4 sprite-to-playfield scaling, top status HUD with interactive **Save (`F5`)**, **Music (`M`)**, **Password Warp (`?` / `/`)**, and **Status Info (`!`)** icons, plus nearest-neighbor rendering and SN76489 3-channel + LFSR noise audio.
-- **PS5 DualSense & Xbox One Bluetooth Controller Support**:
-  - Native `GameController` + `CoreHaptics` support featuring a zero-waste **Arcane Morph Wheel** (`L1`/`R1` / `LB`/`RB` + Left Stick) and instant **Quick Morph** chords (`L2`/`LT` + Face Buttons), plus reactive DualSense lightbar feedback.
-- **In-Game 1986 BBC BASIC Manual & Level Hints (`I` / `P` / `H`)**:
-  - Browse the original 1986 instructions book (in Modern HD parchment or authentic BBC Mode 7 Teletext) from the Title screen, Pause menu, or Help menu, warp via all 16 classic room passwords (`P`), and toggle word-wrapped chamber hints (`H`) in both HiRes and BBC Micro modes.
+- **The BBC frame**: a fixed `4:3` picture (`1024 × 768`) over a strip of twelve red BBC function keys (`1024 × 832` window, aspect-locked and letterboxed in black down to `640 × 520`). Side panels, background grid, border rail, and in-game title/pause menus have gone.
+- **Top & bottom HUD bands**: in Hi-Res, `CHAMBER`, `SPELLS`, and `CHANGES` sit along the top black band, with the four form pills (`1`–`4`) and `CARRYING` status along the bottom. BBC Micro Mode 4 keeps the authentic 1986 yellow icon bar along the top and chamber title/hints along the bottom.
+- **Function keys (`F1`–`F12`)**: **F1** Play / Resume, **F2** Pause, **F3** Sound, **F4** Music, **F5** Manual, **F6** Controls, **F7** Chambers & Passwords, **F8** Control (`KEYS` / `JOYSTICK`), **F9** Quest Order (on title) / Hint (in game), **F10** Full screen, **F11** Title, **F12** Hi-Res ON/OFF.
+- **F8 chooses `KEYS` or `JOYSTICK`**: keyboard-only by default and remembered across launches; controller input and the Morph Wheel are active when `JOYSTICK` is selected.
+- **Two pictures, not three**: Arcade CRT mode has been removed; `F12` (`G`) toggles between Hi-Res and BBC Micro Mode 4.
+- **Period BBC Micro title**: in BBC Micro mode, the title page displays `IMOGEN` in 8 × 8 character-cell MODE 2 block letters.
+- **Unified Chambers & Passwords page (`F7`)**: combines the 16-chamber completion progress, current room hint, checkpoint status, and classic `A`–`P` password warp in one full-frame page, alongside the **1986 Manual (`F5`)**, **Controls (`F6`)**, and a plain **PAUSED** overlay.
+- **Refreshed 1024 px gallery & user guide** matching the rest of the BBC collection.
 
 ## Key Features
 
 - **All 16 Classic Chambers**:
   - *Balloonacy*, *Dripping Stuff*, *Whip-It*, *Saxophobia*, *Down and Out*, *Gnu Problem*, *Pavlov Was Here*, *Tender Hooks*, *Applesource*, *Hamster Jam*, *Follow-Me*, *Baboonacy*, *See-Sword*, *Duck Egg Blues*, *Fireworks*, and *Time Flies*.
-  - Playable in **Classic Order**, **Authentic Shuffled Quest**, or direct **Chamber Select** (`View > Chamber Select`), with per-room reset (`R`) and word-wrapped Hint Scroll (`H`).
+  - Playable in **Classic Order** or **Authentic Shuffled Quest** (`F9` on Title), or direct **Chamber Select** (`View > Chamber Select`), with per-room reset (`R`) and word-wrapped Hint Scroll (`F9` / `H`).
 - **48 kHz Stereo Chamber Score**:
-  - Real-time `AVAudioEngine` pipe-organ and harp/lute music with cathedral reverb and form/item-specific SFX in HiRes/CRT, switching live to authentic BBC SN76489 synthesis in BBC Micro mode.
-- **Aspect-Preserving Resizable Window**:
-  - Resize freely down to `800×600` or toggle fullscreen (`F`) — the `640×512` (`5:4`) arena preserves exact 1:1 framing with zero clipping.
+  - Real-time `AVAudioEngine` pipe-organ and harp/lute music with cathedral reverb and form/item-specific SFX in Hi-Res, switching live to authentic BBC SN76489 synthesis in BBC Micro mode.
+- **Aspect-Preserving BBC Frame Window**:
+  - Fixed `1024 × 832` frame (`4:3` picture over the 64-pt function-key strip), aspect-locked and letterboxed in black down to `640 × 520` or in fullscreen (`F10` / `F`).
 
 ## Controls
 
@@ -60,8 +60,9 @@ Both are on the [Releases](../../releases) page. The app is ad hoc signed, not n
 - **Pick Up / Use Item**: `E` or `Return` (when standing)
 - **Drop Carried Item**: `Q` or `C`
 - **Shift Form**: `1` Wizard, `2` Cat, `3` Monkey, `4` Duck (`Tab` cycles)
-- **Tools & Shortcuts**: `H` Toggle Hint, `I` Instructions Manual, `P` / `/` Password Warp, `R` Reset Room, `G` Cycle Display Mode, `F5` Save Checkpoint, `F9` Load Checkpoint, `M` Mute, `F` Fullscreen, `Esc` Pause
-- **Controllers (PS5 DualSense / Xbox Wireless)**: Hold `L1`/`R1` (`LB`/`RB`) + Left Stick for Morph Wheel, or `L2` (`LT`) + Face Buttons for Quick Morph; hold `Create`/`View` to Reset Room
+- **Function Keys (`F1`–`F12`)**: `F1` Play/Resume, `F2` Pause, `F3`/`M` Mute, `F4` Music, `F5` Manual, `F6` Controls, `F7`/`/` Chambers & Passwords, `F8` Keys/Joystick, `F9`/`H` Quest Order / Hint, `F10`/`F` Fullscreen, `F11` Title, `F12`/`G` Hi-Res/BBC Micro
+- **Shortcuts**: `R` Reset Room, `Cmd+S` Save Checkpoint, `Cmd+L` Load Checkpoint, `Esc` Pause / Close Page
+- **Controllers (PS5 DualSense / Xbox Wireless, via `F8`)**: Hold `L1`/`R1` (`LB`/`RB`) + Left Stick for Morph Wheel, or `L2` (`LT`) + Face Buttons for Quick Morph; hold `Create`/`View` to Reset Room
 
 ## User Guide
 
@@ -82,7 +83,7 @@ open ~/Developer/Builds/Imogen/Imogen.app
 Make release packages (DMG, zip, checksums in `~/Developer/Builds/Imogen/dist/`):
 
 ```zsh
-./package_release.sh 2.0
+./package_release.sh 2.1
 ```
 
 ## Project Structure
@@ -90,7 +91,7 @@ Make release packages (DMG, zip, checksums in `~/Developer/Builds/Imogen/dist/`)
 | Path | What |
 |---|---|
 | `Sources/ImogenCore/` | The game: engine (`ImogenEngine.swift`), the 16 chambers (`LevelData.swift`), saved progress |
-| `Sources/ImogenApp/` | The Mac app: Metal renderer and shaders (`Renderer.swift`, `Shaders.swift`), art and sprite atlas, screens and effects, audio, input, app icon and `--snapshot`, the original sprite bank (`SpriteBankData.swift`) and the in-game manual (`InstructionsBook.swift`) |
+| `Sources/ImogenApp/` | The Mac app: BBC Frame & title (`BBCFrame.swift`, `BBCTitle.swift`), Metal renderer and shaders (`Renderer.swift`, `Shaders.swift`), art and sprite atlas, screens and effects, audio, input, app icon and `--snapshot`, the original sprite bank (`SpriteBankData.swift`) and the in-game manual (`InstructionsBook.swift`) |
 | `Tests/ImogenCoreTests/` | The tests |
 | `reference/` | The 1986 instructions in BBC BASIC, and the art sources and scripts behind the sprites |
 | `assets/` | The app icon |

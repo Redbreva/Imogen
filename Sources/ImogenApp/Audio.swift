@@ -3,7 +3,7 @@ import Foundation
 import ImogenCore
 
 /// Reworked 48 kHz real-time stereo audio engine:
-/// - Modern HD / CRT: Rich gothic pipe-organ + harp/lute arpeggio + bowed cello drone with reverb,
+/// - Hi-Res: Rich gothic pipe-organ + harp/lute arpeggio + bowed cello drone with reverb,
 ///   plus realistic layered acoustic/metallic/fluid SFX.
 /// - BBC Micro Mode: Authentic 1986 SN76489 3-channel square + LFSR noise synthesis.
 final class AudioEngine {

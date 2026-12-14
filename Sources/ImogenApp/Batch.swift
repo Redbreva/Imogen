@@ -53,7 +53,11 @@ struct SpriteBatch {
     }
 
     mutating func rect(x: Float, y: Float, w: Float, h: Float, color c: RGBA) {
-        sprite("white", x: x + w / 2, y: y + h / 2, w: w, h: h, color: c)
+        let uv = atlas.rect("white").uv
+        let mid = SIMD2((uv.x + uv.z) / 2, (uv.y + uv.w) / 2)
+        items.append(SpriteInstance(posSize: SIMD4(x + w / 2, y + h / 2, w, h),
+                                    uv: SIMD4(mid.x, mid.y, mid.x, mid.y),
+                                    color: c, extra: .zero))
     }
 
     func textWidth(_ s: String, size: Float, style: FontStyle = .body, tracking: Float = 0) -> Float {

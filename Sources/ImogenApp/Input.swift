@@ -3,6 +3,20 @@ import CoreHaptics
 import GameController
 import ImogenCore
 
+/// How the player plays besides the keyboard, chosen with F8: keyboard only (the default), or a joystick /
+/// game controller as well. The keyboard always works.
+enum ControlMode: String {
+    case keys, mouse, joystick
+
+    var title: String {
+        switch self {
+        case .keys: return "KEYS"
+        case .mouse: return "MOUSE"
+        case .joystick: return "JOYSTICK"
+        }
+    }
+}
+
 final class InputManager {
     enum Device { case keyboard, mouse, controller }
 
@@ -36,8 +50,10 @@ final class InputManager {
 
     private(set) var lastDevice: Device = .keyboard
     private(set) var controllerFamily: ControllerFamily = .none
+    private(set) var controllerEnabled = false
     private(set) var mousePoint: CGPoint?
     private(set) var mouseDown = false
+    private var pendingClick: CGPoint?
 
     // Expose live controller Morph Wheel & Reset Hold HUD state
     private(set) var morphWheelOpen: Bool = false
@@ -81,7 +97,6 @@ final class InputManager {
         static let num1: UInt16 = 18, num2: UInt16 = 19, num3: UInt16 = 20, num4: UInt16 = 21
         static let m: UInt16 = 46, p: UInt16 = 35, g: UInt16 = 5, i: UInt16 = 34
         static let leftBracket: UInt16 = 33, rightBracket: UInt16 = 30, slash: UInt16 = 44, deleteKey: UInt16 = 51
-        static let f5: UInt16 = 96, f9: UInt16 = 101
         static let space: UInt16 = 49, enter: UInt16 = 36, ret: UInt16 = 76, tab: UInt16 = 48, esc: UInt16 = 53
     }
 
@@ -131,10 +146,25 @@ final class InputManager {
     private func connectController(_ pad: GCController) {
         controller = pad
         controllerFamily = detectFamily(pad)
-        lastDevice = .controller
+        if controllerEnabled { lastDevice = .controller }
         if let h = pad.haptics, let eng = h.createEngine(withLocality: .default) {
             hapticEngine = eng
             try? eng.start()
+        }
+    }
+
+    /// Switches the controller on or off (F8); the keyboard always works.
+    func setDevices(controller enable: Bool) {
+        guard enable != controllerEnabled else { return }
+        controllerEnabled = enable
+        clearAll()
+        if !enable {
+            morphWheelOpen = false
+            morphWheelSelection = nil
+            resetHoldProgress = 0
+            lastDevice = .keyboard
+        } else if controller != nil {
+            lastDevice = .controller
         }
     }
 
@@ -182,9 +212,15 @@ final class InputManager {
     func mouseButton(_ button: Int, down: Bool) {
         if button == 0 {
             lastDevice = .mouse
-            if down && !mouseDown { menuNav.confirm = true }
+            if down && !mouseDown { pendingClick = mousePoint }
             mouseDown = down
         }
+    }
+
+    func consumeClick() -> CGPoint? {
+        let out = pendingClick
+        pendingClick = nil
+        return out
     }
 
     func clearAll() {
@@ -195,6 +231,7 @@ final class InputManager {
         menuNav = MenuNav()
         actions = SceneActions()
         mouseDown = false
+        pendingClick = nil
         morphWheelOpen = false
         morphWheelSelection = nil
         resetHoldProgress = 0
@@ -223,7 +260,7 @@ final class InputManager {
     func menu(dt: Double = 1.0 / 60.0) -> MenuNav {
         refreshActiveController()
         var nav = menuNav
-        if let pad = controller?.extendedGamepad {
+        if controllerEnabled, let pad = controller?.extendedGamepad {
             let stickY = pad.leftThumbstick.yAxis.value
             let stickX = pad.leftThumbstick.xAxis.value
             let upNow = pad.dpad.up.isPressed || stickY > 0.55
@@ -286,7 +323,7 @@ final class InputManager {
         else if gameplayPressedKeys.contains(K.num3) { s.morphTo = .monkey }
         else if gameplayPressedKeys.contains(K.num4) { s.morphTo = .duck }
 
-        if let pad = controller?.extendedGamepad {
+        if controllerEnabled, let pad = controller?.extendedGamepad {
             let lx = pad.leftThumbstick.xAxis.value
             let ly = pad.leftThumbstick.yAxis.value
             let rx = pad.rightThumbstick.xAxis.value
@@ -409,7 +446,7 @@ final class InputManager {
     }
 
     func consumeControllerPauseEdge() -> Bool {
-        guard let pad = controller?.extendedGamepad else { prevPadPause = false; return false }
+        guard controllerEnabled, let pad = controller?.extendedGamepad else { prevPadPause = false; return false }
         let now = pad.buttonMenu.isPressed
         let edge = now && !prevPadPause
         prevPadPause = now
@@ -421,10 +458,11 @@ final class InputManager {
         pressedKeys.removeAll()
         typedCharacters = ""
         menuNav = MenuNav()
+        pendingClick = nil
     }
 
     func rumble(intensity: Float, sharpness: Float, duration: Double) {
-        guard let hapticEngine else { return }
+        guard controllerEnabled, let hapticEngine else { return }
         let i = CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity)
         let s = CHHapticEventParameter(parameterID: .hapticSharpness, value: sharpness)
         let ev = CHHapticEvent(eventType: .hapticTransient, parameters: [i, s], relativeTime: 0, duration: duration)
@@ -435,7 +473,7 @@ final class InputManager {
     }
 
     func updateLightBar(form: ImogenForm, spellCollected: Bool) {
-        guard let light = controller?.light else { return }
+        guard controllerEnabled, let light = controller?.light else { return }
         if spellCollected {
             light.color = GCColor(red: 0.35, green: 0.92, blue: 1.0)
         } else {

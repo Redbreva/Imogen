@@ -4,6 +4,8 @@ import ImogenCore
 import Metal
 import UniformTypeIdentifiers
 
+/// Renders staged verification screenshots headlessly (`ImogenApp --snapshot <dir>`). Take the docs pictures with
+/// `-controlMode keys` so the strip shows the default.
 enum Snapshot {
     static func run(outputDirectory: String) {
         guard let device = MTLCreateSystemDefaultDevice(), let renderer = Renderer(device: device) else {
@@ -16,14 +18,19 @@ enum Snapshot {
         audio.masterMuted = true
         let input = InputManager()
         let scene = GameScene(renderer: renderer, audio: audio, input: input)
-        var points = CGSize(width: 1440, height: 900)
-        var px = (w: 1920, h: 1200)
-        scene.debugSetView(points, pixelHeight: CGFloat(px.h))
+        // The BBC frame at 2x: a 2048 x 1536 picture over the 128-pixel strip.
+        let points = FrameLayout.logical
+        let px = (w: 2048, h: 1664)
+        let layout = FrameLayout.fit(points)
+        scene.debugSetView(layout.picture.size, pixelHeight: layout.picture.height * 2)
+        scene.stripRect = layout.strip
+        scene.hostViewSize = points
         let frame = FrameData()
 
         func shoot(_ name: String, target: GameScene? = nil) {
             let active = target ?? scene
             active.buildFrame(frame)
+            frame.picturePx = layout.picturePixels(viewSize: points, targetWidth: px.w, targetHeight: px.h)
             let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: renderer.outputFormat, width: px.w, height: px.h, mipmapped: false)
             d.usage = [.renderTarget, .shaderRead]
             d.storageMode = .shared
@@ -45,45 +52,42 @@ enum Snapshot {
             print("wrote \(url.path)")
         }
 
-        // Title screen
+        // Title screens (Hi-Res & BBC Micro)
         scene.debugPump(seconds: 0.4)
         shoot("00_title")
+        scene.displayMode = .micro
+        shoot("01_title_micro")
+        scene.displayMode = .modern
 
-        // Stage 1: Balloonacy (Modern HD)
+        // Stage 1: Balloonacy (Hi-Res)
         scene.engine.jumpToLevel(1, playingImmediately: true)
         scene.debugPump(seconds: 0.25)
-        shoot("01_balloonacy_hd")
+        shoot("02_balloonacy_hd")
 
-        // Stage 2: Dripping Stuff (Modern HD)
+        // Stage 2: Dripping Stuff (Hi-Res)
         scene.engine.jumpToLevel(2, playingImmediately: true)
         scene.debugPump(seconds: 0.25)
-        shoot("02_dripping_hd")
+        shoot("03_dripping_hd")
 
-        // Stage 4: Saxophobia (Modern HD with Cat form showcase)
+        // Stage 4: Saxophobia (Hi-Res with Cat form showcase)
         scene.engine.jumpToLevel(4, playingImmediately: true)
         scene.debugPump(seconds: 0.1)
         scene.engine.update(dt: 1.0 / 60.0, input: InputState(morphTo: .cat))
         scene.debugPump(seconds: 0.2)
-        shoot("03_saxophobia_hd")
+        shoot("04_saxophobia_hd")
 
-        // Stage 14: Duck Egg Blues (Modern HD with Monkey form)
+        // Stage 14: Duck Egg Blues (Hi-Res with Monkey form)
         scene.engine.jumpToLevel(14, playingImmediately: true)
         scene.engine.update(dt: 1.0 / 60.0, input: InputState(morphTo: .monkey))
         scene.debugPump(seconds: 0.2)
-        shoot("04_duck_egg_hd")
+        shoot("05_duck_egg_hd")
 
-        // Stage 16: Time Flies Finale (Modern HD)
+        // Stage 16: Time Flies Finale (Hi-Res)
         scene.engine.jumpToLevel(16, playingImmediately: true)
         scene.debugPump(seconds: 0.2)
-        shoot("05_time_flies_hd")
+        shoot("06_time_flies_hd")
 
-        // Stage 1: Arcade CRT Mode
-        scene.engine.jumpToLevel(1, playingImmediately: true)
-        scene.displayMode = .crt
-        scene.debugPump(seconds: 0.15)
-        shoot("06_crt")
-
-        // Stage 1 & 2: Authentic BBC Micro Mode 4 (Monochrome white-line Mode 4)
+        // Stage 1 & 2: Authentic BBC Micro Mode 4
         scene.displayMode = .micro
         scene.engine.jumpToLevel(1, playingImmediately: true)
         scene.debugPump(seconds: 0.1)
@@ -93,25 +97,14 @@ enum Snapshot {
         scene.debugPump(seconds: 0.1)
         shoot("08_bbc_micro_dripping")
 
-        // Pause menu overlay
+        // Plain Pause screen
         scene.displayMode = .modern
         scene.engine.jumpToLevel(1, playingImmediately: true)
         scene.debugPause()
-        shoot("09_pause_menu")
-
-        // Compact 4:3 Resized Window Verification (zero clipping check)
+        shoot("09_pause")
         scene.debugUnpause()
-        points = CGSize(width: 900, height: 675)
-        px = (w: 1200, h: 900)
-        scene.debugSetView(points, pixelHeight: CGFloat(px.h))
-        scene.engine.jumpToLevel(1, playingImmediately: true)
-        scene.debugPump(seconds: 0.1)
-        shoot("10_resized_4x3")
 
-        // Stage 5: PS5 DualSense Controller + Zero-Waste Arcane Morph Wheel Showcase
-        points = CGSize(width: 1440, height: 900)
-        px = (w: 1920, h: 1200)
-        scene.debugSetView(points, pixelHeight: CGFloat(px.h))
+        // Stage 1: PS5 DualSense Controller + Zero-Waste Arcane Morph Wheel Showcase
         scene.displayMode = .modern
         scene.engine.jumpToLevel(1, playingImmediately: true)
         scene.debugControllerFamily = .playstation
@@ -121,10 +114,16 @@ enum Snapshot {
         scene.debugMorphWheelSelection = nil
         scene.debugControllerFamily = nil
 
-        // Instructions Manual Showcases (Modern HD Story, BBC Micro Mode 7 Teletext Intro, Passwords)
+        // Title Pages: Manual (F5), Controls (F6), Chambers & Passwords (F7)
         let titleScene = GameScene(renderer: renderer, audio: audio, input: input)
-        titleScene.debugSetView(points, pixelHeight: CGFloat(px.h))
+        titleScene.debugSetView(layout.picture.size, pixelHeight: layout.picture.height * 2)
+        titleScene.stripRect = layout.strip
+        titleScene.hostViewSize = points
         titleScene.debugPump(seconds: 0.2)
+
+        titleScene.displayMode = .modern
+        titleScene.debugShowControls()
+        shoot("10_controls", target: titleScene)
 
         titleScene.displayMode = .modern
         titleScene.debugShowInstructions(page: 1)
@@ -139,10 +138,12 @@ enum Snapshot {
         shoot("14_instructions_passwords", target: titleScene)
         titleScene.debugHideOverlays()
 
-        scene.displayMode = .micro
+        scene.displayMode = .modern
         scene.engine.jumpToLevel(1, playingImmediately: true)
-        scene.debugShowPasswordPrompt(text: "SAXOPHOBIA")
-        shoot("15_bbc_password_prompt")
+        scene.debugShowChambers(text: "SAXOPHOBIA")
+        shoot("15_chambers")
+        scene.displayMode = .micro
+        shoot("15_bbc_chambers")
         scene.debugHideOverlays()
 
         scene.displayMode = .modern
@@ -156,7 +157,7 @@ enum Snapshot {
         shoot("17_hint_bbc")
         scene.debugHideOverlays()
 
-        // Refined Monkey Showcase: Rope Climbing on Level 1 (Modern HD)
+        // Refined Monkey Showcase: Rope Climbing on Level 1 (Hi-Res)
         scene.displayMode = .modern
         scene.engine.jumpToLevel(1, playingImmediately: true)
         scene.debugPump(seconds: 0.05, input: InputState(morphTo: .monkey))
@@ -164,7 +165,7 @@ enum Snapshot {
         scene.debugPump(seconds: 0.70, input: InputState(up: true))
         shoot("18_monkey_climb_hd")
 
-        // Refined Cat Showcases: Mid-Leap & Resting Sit on Level 4 Saxophobia (Modern HD)
+        // Refined Cat Showcases: Mid-Leap & Resting Sit on Level 4 Saxophobia (Hi-Res)
         scene.displayMode = .modern
         scene.engine.jumpToLevel(4, playingImmediately: true)
         scene.debugPump(seconds: 0.05, input: InputState(morphTo: .cat))
@@ -178,13 +179,13 @@ enum Snapshot {
         shoot("20_cat_rest_hd")
         scene.debugSetCatStillTimer(0)
 
-        // Refined Wizard Stride Showcase on Level 1 Balloonacy (Modern HD)
+        // Refined Wizard Stride Showcase on Level 1 Balloonacy (Hi-Res)
         scene.displayMode = .modern
         scene.engine.jumpToLevel(1, playingImmediately: true)
         scene.debugPump(seconds: 0.42, input: InputState(right: true))
         shoot("21_wizard_walk_hd")
 
-        // Refined Duck 6-Frame Flight Showcase on Level 16 Time Flies (Modern HD)
+        // Refined Duck 6-Frame Flight Showcase on Level 16 Time Flies (Hi-Res)
         scene.displayMode = .modern
         scene.engine.jumpToLevel(16, playingImmediately: true)
         scene.debugPump(seconds: 0.05, input: InputState(morphTo: .duck))

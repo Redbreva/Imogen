@@ -203,7 +203,7 @@ enum InstructionsBook {
                 InstructionLine(role: .heading, text: "Sound Icon:"),
                 InstructionLine(role: .body, text: "Toggles the sound effects. A dot is present in the"),
                 InstructionLine(role: .body, text: "top-left corner of the Icon if sound is on."),
-                InstructionLine(role: .accent, text: "(macOS shortcut: M toggles Mute at any time.)"),
+                InstructionLine(role: .accent, text: "macOS shortcut: M or F3 toggles Sound at any time.)"),
                 InstructionLine(role: .spacer, text: ""),
                 InstructionLine(role: .heading, text: "Question Mark Icon (?):"),
                 InstructionLine(role: .body, text: "On BBC Micro, prompts 'Enter password' so you can"),
@@ -213,7 +213,7 @@ enum InstructionsBook {
                 InstructionLine(role: .body, text: "Gives information about your current situation:"),
                 InstructionLine(role: .body, text: "press once for the current room password, or twice"),
                 InstructionLine(role: .body, text: "to list all sixteen sections and completed status."),
-                InstructionLine(role: .accent, text: "(macOS shortcut: H / △ / Y toggles Chamber Hint.)")
+                InstructionLine(role: .accent, text: "(macOS shortcut: H or F9 toggles Chamber Hint.)")
             ]
         ),
 
@@ -271,7 +271,8 @@ enum InstructionsBook {
                 InstructionLine(role: .mono, text: "  Jump / Flap    : Space (or Return while moving)"),
                 InstructionLine(role: .mono, text: "  Pickup / Use   : E or Return   | Drop: Q or C"),
                 InstructionLine(role: .mono, text: "  Morph Form     : Keys 1-4 / Tab (0 cost if locked)"),
-                InstructionLine(role: .mono, text: "  Room / Display : R Reset · H Hint · G Mode · M Mute"),
+                InstructionLine(role: .mono, text: "  Room / Display : R Reset · H/F9 Hint · G/F12 Mode · M/F3 Mute"),
+                InstructionLine(role: .mono, text: "  BBC F-Keys     : F5 Manual · F6 Controls · F7 Chambers · F8 Control"),
                 InstructionLine(role: .spacer, text: ""),
                 InstructionLine(role: .heading, text: "PS5 DualSense / DualShock & Xbox One:"),
                 InstructionLine(role: .mono, text: "  Move / Climb   : Left Stick or D-Pad"),
@@ -292,7 +293,7 @@ enum InstructionsBook {
             subtitle: "ORIGINAL 1986 SECTION CODES (A - P)",
             lines: [
                 InstructionLine(role: .body, text: "In the original BBC version, entering these codes via"),
-                InstructionLine(role: .body, text: "the [?] Icon warped straight to any section:"),
+                InstructionLine(role: .body, text: "the [?] Icon (or F7 Chambers) warped to any section:"),
                 InstructionLine(role: .spacer, text: ""),
                 InstructionLine(role: .mono, text: "  A - BALLOONACY           I - DUCK-EGG-BLUES"),
                 InstructionLine(role: .mono, text: "  B - DRIPPING-STUFF       J - PAVLOV-WAS-HERE"),
