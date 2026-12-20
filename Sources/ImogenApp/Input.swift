@@ -1,21 +1,12 @@
 import AppKit
+import BBCController
 import CoreHaptics
 import GameController
 import ImogenCore
 
 /// How the player plays besides the keyboard, chosen with F8: keyboard only (the default), or a joystick /
 /// game controller as well. The keyboard always works.
-enum ControlMode: String {
-    case keys, mouse, joystick
-
-    var title: String {
-        switch self {
-        case .keys: return "KEYS"
-        case .mouse: return "MOUSE"
-        case .joystick: return "JOYSTICK"
-        }
-    }
-}
+typealias ControlMode = BBCControlMode
 
 final class InputManager {
     enum Device { case keyboard, mouse, controller }
@@ -87,6 +78,9 @@ final class InputManager {
     private var optionsWasDown = false
     private var resetFiredDuringHold = false
 
+    let controllerMonitor = BBCControllerMonitor()
+    var hasController: Bool { controllerMonitor.hasController }
+    var controllerBattery: BBCControllerBattery? { controllerMonitor.battery }
     private weak var controller: GCController?
     private var hapticEngine: CHHapticEngine?
 
@@ -108,18 +102,22 @@ final class InputManager {
     }
 
     @objc private func padConnected(_ note: Notification) {
-        if let pad = note.object as? GCController { connectController(pad) }
+        controllerMonitor.refreshController()
+        if let pad = controllerMonitor.controller ?? (note.object as? GCController) {
+            connectController(pad)
+        }
     }
 
     @objc private func padDisconnected(_ note: Notification) {
-        if controller === note.object as? GCController {
+        controllerMonitor.refreshController()
+        if controller === note.object as? GCController || controllerMonitor.controller == nil {
             controller = nil
             controllerFamily = .none
             morphWheelOpen = false
             morphWheelSelection = nil
             hapticEngine?.stop()
             hapticEngine = nil
-            if let fallback = GCController.controllers().first {
+            if let fallback = controllerMonitor.controller {
                 connectController(fallback)
             }
         }
@@ -169,9 +167,20 @@ final class InputManager {
     }
 
     private func refreshActiveController() {
-        if controller == nil, let first = GCController.controllers().first {
-            connectController(first)
-        } else if let c = controller {
+        controllerMonitor.refreshController()
+        let active = controllerMonitor.controller
+        if active !== controller {
+            if let active {
+                connectController(active)
+            } else {
+                controller = nil
+                controllerFamily = .none
+                morphWheelOpen = false
+                morphWheelSelection = nil
+                hapticEngine?.stop()
+                hapticEngine = nil
+            }
+        } else if let c = active {
             controllerFamily = detectFamily(c)
         }
     }
@@ -260,7 +269,7 @@ final class InputManager {
     func menu(dt: Double = 1.0 / 60.0) -> MenuNav {
         refreshActiveController()
         var nav = menuNav
-        if controllerEnabled, let pad = controller?.extendedGamepad {
+        if controllerEnabled, let pad = controllerMonitor.extendedGamepad {
             let stickY = pad.leftThumbstick.yAxis.value
             let stickX = pad.leftThumbstick.xAxis.value
             let upNow = pad.dpad.up.isPressed || stickY > 0.55
@@ -323,7 +332,7 @@ final class InputManager {
         else if gameplayPressedKeys.contains(K.num3) { s.morphTo = .monkey }
         else if gameplayPressedKeys.contains(K.num4) { s.morphTo = .duck }
 
-        if controllerEnabled, let pad = controller?.extendedGamepad {
+        if controllerEnabled, let pad = controllerMonitor.extendedGamepad {
             let lx = pad.leftThumbstick.xAxis.value
             let ly = pad.leftThumbstick.yAxis.value
             let rx = pad.rightThumbstick.xAxis.value
@@ -446,7 +455,7 @@ final class InputManager {
     }
 
     func consumeControllerPauseEdge() -> Bool {
-        guard controllerEnabled, let pad = controller?.extendedGamepad else { prevPadPause = false; return false }
+        guard controllerEnabled, let pad = controllerMonitor.extendedGamepad else { prevPadPause = false; return false }
         let now = pad.buttonMenu.isPressed
         let edge = now && !prevPadPause
         prevPadPause = now
@@ -473,7 +482,7 @@ final class InputManager {
     }
 
     func updateLightBar(form: ImogenForm, spellCollected: Bool) {
-        guard controllerEnabled, let light = controller?.light else { return }
+        guard controllerEnabled, let light = controllerMonitor.controller?.light else { return }
         if spellCollected {
             light.color = GCColor(red: 0.35, green: 0.92, blue: 1.0)
         } else {

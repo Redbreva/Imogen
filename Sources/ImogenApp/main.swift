@@ -1,4 +1,5 @@
 import AppKit
+import BBCFrame
 import ImogenCore
 import MetalKit
 
@@ -59,7 +60,7 @@ final class GameView: MTKView {
         window?.makeFirstResponder(self)
         let vp = viewPoint(event)
         if layout.strip.contains(vp) {
-            if let i = KeyStrip.hit(layout.strip, vp) { scene?.pressKey(i + 1) }
+            if let f = KeyStrip.fKeyNumber(at: vp, in: layout.strip) { scene?.pressKey(f) }
             return
         }
         inputManager?.mouseMoved(to: point(event), delta: 10)
@@ -159,7 +160,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
         game.addItem(withTitle: "Load Saved Progress", action: #selector(loadProgress), keyEquivalent: "l")
         game.addItem(withTitle: "Chambers & Passwords...", action: #selector(openChambers), keyEquivalent: "k")
         game.addItem(withTitle: "Manual (1986 BBC BASIC)", action: #selector(showInstructionsMenu), keyEquivalent: "i")
-        game.addItem(withTitle: "Pause / Resume", action: #selector(togglePause), keyEquivalent: "p")
+        game.addItem(withTitle: "Pause / Resume (F2)", action: #selector(togglePause), keyEquivalent: "p")
+        game.addItem(withTitle: "End Current Game (F11)", action: #selector(endCurrentGame), keyEquivalent: "")
         game.addItem(withTitle: "Mute Sound", action: #selector(toggleMute), keyEquivalent: "m")
         gameItem.submenu = game
 
@@ -191,6 +193,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
     @objc func openChambers() { scene.openChambersPage() }
     @objc func showInstructionsMenu() { scene.openInstructions(page: 0) }
     @objc func togglePause() { scene.togglePause() }
+    @objc func endCurrentGame() { scene.pressKey(11) }
     @objc func toggleMute() { scene.toggleMute() }
     @objc func nextDisplayMode() { scene.cycleDisplayMode() }
     @objc func selectLevel(_ sender: NSMenuItem) { scene.selectLevel(sender.tag) }
