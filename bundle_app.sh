@@ -75,6 +75,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <string>public.app-category.puzzle-games</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>Transform between Wizard, Cat, Monkey and Duck across 16 chambers in Michael St. Aubyn's 1986 BBC Micro puzzle-platformer.</string>
     <key>GCSupportedGameControllers</key>
     <array>
         <dict>
