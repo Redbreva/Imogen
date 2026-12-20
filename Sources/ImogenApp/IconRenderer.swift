@@ -1,27 +1,26 @@
 import AppKit
+import BBCIconMask
 import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
 
 enum IconRenderer {
     static func write(to path: String) {
-        let S = 1024
         let cs = CGColorSpace(name: CGColorSpace.sRGB)!
-        guard let ctx = CGContext(data: nil, width: S, height: S, bitsPerComponent: 8, bytesPerRow: S * 4,
-                                  space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        BBCIconMask.render(
+            to: URL(fileURLWithPath: path),
+            backgroundColor: CGColor(red: 0.14, green: 0.18, blue: 0.28, alpha: 1.0),
+            rimColor: CGColor(red: 0.95, green: 0.85, blue: 0.55, alpha: 0.30),
+            rimWidth: 10
+        ) { ctx, rect in
+            let pad: CGFloat = 86
+            let S: CGFloat = 1024
+            let s = rect.width / (S - pad * 2)
+            ctx.saveGState()
+            ctx.translateBy(x: rect.minX - pad * s, y: rect.minY - pad * s)
+            ctx.scaleBy(x: s, y: s)
 
-        ctx.clear(CGRect(x: 0, y: 0, width: S, height: S))
-
-        // Rounded macOS squircle with bright golden-amber & vibrant cathedral sapphire-turquoise illumination
-        let pad: CGFloat = 86
-        let box = CGRect(x: pad, y: pad, width: CGFloat(S) - pad * 2, height: CGFloat(S) - pad * 2)
-        let squircle = CGPath(roundedRect: box, cornerWidth: 204, cornerHeight: 204, transform: nil)
-
-        ctx.saveGState()
-        ctx.addPath(squircle)
-        ctx.clip()
-
-        // Warm sunlit sandstone -> radiant twilight sapphire-teal gradient (pops cleanly on both light & dark macOS Docks)
+            // Warm sunlit sandstone -> radiant twilight sapphire-teal gradient
         let bgGrad = CGGradient(colorsSpace: cs, colors: [
             CGColor(red: 0.20, green: 0.34, blue: 0.56, alpha: 1),
             CGColor(red: 0.52, green: 0.42, blue: 0.30, alpha: 1),
@@ -87,19 +86,6 @@ enum IconRenderer {
             ctx.draw(spell, in: CGRect(x: 690, y: 490, width: 168, height: 245))
             ctx.restoreGState()
         }
-
-        // Crisp radiant warm-gold & silver macOS bezel trim + subtle top inner gloss
-        ctx.restoreGState()
-        ctx.saveGState()
-        ctx.addPath(squircle)
-        ctx.setStrokeColor(CGColor(red: 0.94, green: 0.82, blue: 0.50, alpha: 0.96))
-        ctx.setLineWidth(12)
-        ctx.strokePath()
-        ctx.restoreGState()
-
-        guard let outImg = ctx.makeImage(),
-              let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, UTType.png.identifier as CFString, 1, nil) else { return }
-        CGImageDestinationAddImage(dest, outImg, nil)
-        CGImageDestinationFinalize(dest)
+        }
     }
 }
