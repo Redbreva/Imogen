@@ -1,4 +1,5 @@
 import AppKit
+import BBCAppShell
 import BBCFrame
 import ImogenCore
 import MetalKit
@@ -93,20 +94,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
         renderer = r
         buildMenu()
 
-        let screen = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        // The BBC frame: a 4:3 picture over the function-key strip (1024 x 832), as large as fits.
-        let k = min(1.4, min(screen.width * 0.9 / FrameLayout.logical.width, screen.height * 0.9 / FrameLayout.logical.height))
-        let w = FrameLayout.logical.width * k, h = FrameLayout.logical.height * k
-        let rect = NSRect(x: screen.midX - w / 2, y: screen.midY - h / 2, width: w, height: h)
-        window = NSWindow(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                          backing: .buffered, defer: false)
-        window.title = "Imogen"
-        window.collectionBehavior = [.fullScreenPrimary]
-        window.contentMinSize = NSSize(width: 640, height: 520)
-        window.contentAspectRatio = FrameLayout.logical
-        window.backgroundColor = .black
-        window.delegate = self
-        window.acceptsMouseMovedEvents = true
+        window = BBCAppShell.makeWindow(BBCWindowConfig(title: "Imogen"), delegate: self)
+        let rect = window.contentRect(forFrameRect: window.frame)
 
         scene = GameScene(renderer: r, audio: audio, input: input)
         scene.host = self
@@ -141,61 +130,56 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
     }
 
     private func buildMenu() {
-        let bar = NSMenu()
-        let appItem = NSMenuItem(); bar.addItem(appItem)
-        let app = NSMenu()
-        app.addItem(withTitle: "About Imogen", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
-        app.addItem(.separator())
-        app.addItem(withTitle: "Hide Imogen", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
-        app.addItem(.separator())
-        app.addItem(withTitle: "Quit Imogen", action: #selector(quitApp), keyEquivalent: "q")
-        appItem.submenu = app
-
-        let gameItem = NSMenuItem(title: "Game", action: nil, keyEquivalent: ""); bar.addItem(gameItem)
-        let game = NSMenu(title: "Game")
-        game.addItem(withTitle: "New Quest (Classic Order)", action: #selector(newGameOrder), keyEquivalent: "n")
-        game.addItem(withTitle: "New Quest (Shuffled)", action: #selector(newGameShuffled), keyEquivalent: "")
-        game.addItem(withTitle: "Restart Room", action: #selector(restartRoom), keyEquivalent: "r")
-        game.addItem(withTitle: "Save Progress", action: #selector(saveProgress), keyEquivalent: "s")
-        game.addItem(withTitle: "Load Saved Progress", action: #selector(loadProgress), keyEquivalent: "l")
-        game.addItem(withTitle: "Chambers & Passwords...", action: #selector(openChambers), keyEquivalent: "k")
-        game.addItem(withTitle: "Manual (1986 BBC BASIC)", action: #selector(showInstructionsMenu), keyEquivalent: "i")
-        game.addItem(withTitle: "Pause / Resume (F2)", action: #selector(togglePause), keyEquivalent: "p")
-        game.addItem(withTitle: "End Current Game (F11)", action: #selector(endCurrentGame), keyEquivalent: "")
-        game.addItem(withTitle: "Mute Sound", action: #selector(toggleMute), keyEquivalent: "m")
-        gameItem.submenu = game
-
-        let viewItem = NSMenuItem(title: "View", action: nil, keyEquivalent: ""); bar.addItem(viewItem)
-        let viewMenu = NSMenu(title: "View")
-        viewMenu.addItem(withTitle: "Hi-Res / BBC Micro Picture", action: #selector(nextDisplayMode), keyEquivalent: "g")
-        viewMenu.addItem(.separator())
-        let levelSub = NSMenu(title: "Chamber Select")
-        for lvl in LevelData.allLevels {
-            let li = NSMenuItem(title: "\(lvl.number). \(lvl.title)", action: #selector(selectLevel(_:)), keyEquivalent: "")
-            li.tag = lvl.number
-            levelSub.addItem(li)
+        BBCAppShell.installStandardMenu(BBCMenuConfig(
+            appName: "Imogen",
+            onPauseResume: { [weak self] in self?.scene?.togglePause() },
+            onEndGame: { [weak self] in self?.scene?.pressKey(11) },
+            extraGameItems: [
+                BBCMenuItemSpec(title: "New Quest (Classic Order)", keyEquivalent: "n") { [weak self] in
+                    self?.scene?.startGame(shuffled: false)
+                },
+                BBCMenuItemSpec(title: "New Quest (Shuffled)") { [weak self] in
+                    self?.scene?.startGame(shuffled: true)
+                },
+                BBCMenuItemSpec(title: "Restart Room", keyEquivalent: "r") { [weak self] in
+                    self?.scene?.engine.restartCurrentLevel()
+                },
+                BBCMenuItemSpec(title: "Save Progress", keyEquivalent: "s") { [weak self] in
+                    self?.scene?.triggerSaveIcon()
+                },
+                BBCMenuItemSpec(title: "Load Saved Progress", keyEquivalent: "l") { [weak self] in
+                    self?.scene?.triggerLoadCheckpoint()
+                },
+                BBCMenuItemSpec(title: "Chambers & Passwords...", keyEquivalent: "k") { [weak self] in
+                    self?.scene?.openChambersPage()
+                },
+                BBCMenuItemSpec(title: "Manual (1986 BBC BASIC)", keyEquivalent: "i") { [weak self] in
+                    self?.scene?.openInstructions(page: 0)
+                },
+                BBCMenuItemSpec(title: "Mute Sound", keyEquivalent: "m") { [weak self] in
+                    self?.scene?.toggleMute()
+                },
+            ],
+            onToggleDisplayMode: { [weak self] in self?.scene?.cycleDisplayMode() },
+            onToggleFullScreen: { [weak self] in self?.toggleFullScreen() }
+        ))
+        // Attach the dynamic Chamber Select submenu into the shared View menu.
+        if let viewMenu = NSApp.mainMenu?.item(withTitle: "View")?.submenu {
+            let levelSub = NSMenu(title: "Chamber Select")
+            for lvl in LevelData.allLevels {
+                let li = NSMenuItem(title: "\(lvl.number). \(lvl.title)", action: #selector(selectLevel(_:)), keyEquivalent: "")
+                li.tag = lvl.number
+                levelSub.addItem(li)
+            }
+            let levelMenu = NSMenuItem(title: "Chamber Select", action: nil, keyEquivalent: "")
+            levelMenu.submenu = levelSub
+            let insertAt = max(0, viewMenu.items.count - 1)
+            viewMenu.insertItem(.separator(), at: insertAt)
+            viewMenu.insertItem(levelMenu, at: insertAt + 1)
+            viewMenu.insertItem(.separator(), at: insertAt + 2)
         }
-        let levelMenu = NSMenuItem(title: "Chamber Select", action: nil, keyEquivalent: "")
-        levelMenu.submenu = levelSub
-        viewMenu.addItem(levelMenu)
-        viewMenu.addItem(.separator())
-        let fs = viewMenu.addItem(withTitle: "Toggle Full Screen", action: #selector(toggleFullScreen), keyEquivalent: "f")
-        fs.keyEquivalentModifierMask = [.command, .control]
-        viewItem.submenu = viewMenu
-        NSApp.mainMenu = bar
     }
 
-    @objc func newGameOrder() { scene.startGame(shuffled: false) }
-    @objc func newGameShuffled() { scene.startGame(shuffled: true) }
-    @objc func restartRoom() { scene.engine.restartCurrentLevel() }
-    @objc func saveProgress() { scene.triggerSaveIcon() }
-    @objc func loadProgress() { scene.triggerLoadCheckpoint() }
-    @objc func openChambers() { scene.openChambersPage() }
-    @objc func showInstructionsMenu() { scene.openInstructions(page: 0) }
-    @objc func togglePause() { scene.togglePause() }
-    @objc func endCurrentGame() { scene.pressKey(11) }
-    @objc func toggleMute() { scene.toggleMute() }
-    @objc func nextDisplayMode() { scene.cycleDisplayMode() }
     @objc func selectLevel(_ sender: NSMenuItem) { scene.selectLevel(sender.tag) }
     @objc func toggleFullScreen() { window.toggleFullScreen(nil) }
     @objc func quitApp() { NSApp.terminate(nil) }
@@ -227,11 +211,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MTKViewDelegate, GameS
     }
 }
 
-let args = CommandLine.arguments
-if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
-    Snapshot.run(outputDirectory: args[i + 1])
-} else if let i = args.firstIndex(of: "--icon"), i + 1 < args.count {
-    IconRenderer.write(to: args[i + 1])
+if BBCAppShell.handleStandardCLI(
+    onIcon: { IconRenderer.write(to: $0.path) },
+    onSnapshot: { Snapshot.run(outputDirectory: $0.path) }
+) {
+    exit(0)
 } else {
     let app = NSApplication.shared
     app.setActivationPolicy(.regular)
