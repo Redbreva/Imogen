@@ -1,29 +1,25 @@
 ---
 title: Imogen
-subtitle: macOS Native Edition, version 2.1
-cover: ../07_bbc_micro_mode4.png
-cover_alt: BBC Micro Mode 4
+subtitle: macOS Native Edition — Version 2.1
+cover: ../02_balloonacy_hd.png
+cover_alt: Imogen Chamber 1 Balloonacy in Hi-Res
 palette: 3E2A73 6E56B8 ECE8F8
 ---
-A native macOS recreation of Michael St. Aubyn’s 1986 BBC Micro puzzle platformer Imogen, from Micro Power, built in Swift with AppKit, Metal, AVFoundation, GameController and CoreHaptics — zero external dependencies.
+Guide the amnesiac wizard **Imogen** through 16 inventive puzzle chambers, transforming between **Wizard**, **Cat**, **Monkey**, and **Duck** to recover every fragment of the spell that will set him free.
 
-You guide the amnesiac wizard Imogen through 16 puzzle chambers, changing between wizard, cat, monkey and duck to win back every spell fragment. Play in the original BBC Micro Mode 4 colours, or switch at any time to Hi-Res (`F12`).
+Play in the rich **2027 Hi-Res** edition with multi-frame animated characters and a stereo pipe-organ chamber score, or switch live (**F12**) to the pixel-authentic **1986 BBC Micro** Mode 4 look and chip sound.
 
 # Background
 
 ## The Story
 
-When the townspeople of Egmain were besieged by a monstrous fire-breathing dragon, they called for the assistance of Imogen, a local wizard with powers of metamorphosis. Responding to their pleas, he transformed himself into a dragon even more powerful than the real one. The monster was quickly destroyed, but the strain of the transformation was so great that when Imogen returned to his normal state, his mind snapped. He forgot his friendship to the townspeople and used his power to destroy their crops, burn their houses, and fill the sky with black clouds so that the town was in permanent night. After a few weeks of this, a spokesman set forth to seek the advice of the greatest and wisest wizard in the land.
+When the townspeople of Egmain were besieged by a monstrous fire-breathing dragon, they called upon Imogen, a local wizard with powers of metamorphosis. He transformed into an even mightier dragon and defeated the beast, but the strain snapped his mind. To protect the town until his sanity returned, the Great Wizard built a cavern high in the mountain and split the release spell into sixteen pieces — each guarded by a test of wit and dexterity.
 
-When the Great Wizard had heard the story he said: "The insanity will pass, but until that time he must be imprisoned. I shall design a cave to hold him and your craftsmen will construct it in the mountain that overlooks the town." "How will we know when to release him?" asked the spokesman. "He will free himself when the time is right. I shall provide the spell for his release and split it in twain four times. The sixteen pieces will then be placed within the cavern and the route to each guarded by a test of stamina and intelligence. Only when he is fully recovered will he be able to retrieve the entire spell and set himself free." So Imogen was secured, ready to begin his quest for freedom.
+Only by solving all sixteen chambers and reassembling the complete spell can Imogen regain his freedom.
 
-## Aim of the Game
+## This Edition
 
-The objective is to assemble all sixteen spell fragments by solving the themed puzzles in each of the sixteen sections of the mountain cavern. Once every piece has been recovered, the completed spell can be activated to escape from the cavern.
-
-It is not possible to be killed off, although the number of times you can change character is limited (**150 transformations** across the quest). As a **Wizard**, you can pick up, carry, and use objects discovered in the caves, and transform into different creatures — a **Monkey** to climb ropes and trees, a **Cat** to leap rocks and wide chasms, and in later chambers a winged **Duck** to take flight. You can enter a new section either by finding and activating the spell fragment in your current chamber, or by using a chamber password or Chamber Select.
-
-\pagebreak
+Based on Michael St. Aubyn's classic 1986 **Micro Power** release for the BBC Micro, this native macOS edition brings all 16 chambers (playable in **Classic Order**, **Shuffled Quest**, or via **Chamber Select**) into the standard BBC function-key frame, adding full multi-frame animations for all four forms, an in-game 1986 BBC BASIC manual (Mode 7 Teletext or Hi-Res parchment), word-wrapped chamber hints, and a radial **Arcane Morph Wheel** for game controllers.
 
 # Gallery
 
@@ -32,53 +28,62 @@ It is not possible to be killed off, although the number of times you can change
 | ![Arcane Morph Wheel (DualSense)](../11_morph_wheel.png) | ![Wizard Stride (Hi-Res)](../21_wizard_walk_hd.png) | ![Cat Mid-Leap (Hi-Res)](../19_cat_leap_hd.png) |
 | ![Monkey Rope Climb (Hi-Res)](../18_monkey_climb_hd.png) | ![Duck Wingbeat (Hi-Res)](../22_duck_flight_hd.png) | ![BBC Micro Mode 4](../07_bbc_micro_mode4.png) |
 
-# What's New in v2.1
-- **BBC Frame & Function-Key Strip (F1–F12)**:
-  - Fixed 4:3 (1024 × 768) picture over the twelve red BBC function keys (1024 × 832, aspect-locked and letterboxed in black), with top/bottom HUD bands and no sidebars.
-  - F1 Play/Resume, F2 Pause, F3 Sound, F4 Music, F5 Manual, F6 Controls, F7 Chambers & Passwords, F8 Control (KEYS / JOYSTICK), F9 Quest Order / Hint, F10 Full Screen, F11 Title, F12 Hi-Res ON/OFF.
-- **Full Multi-Frame Hero & Creature Animations**:
-  - **Wizard (10 frames)**: 6-frame distance-locked bipedal walk cycle, dedicated jump and cyan-flare casting poses, and a 3/4-front pivot turn when reversing direction.
-  - **Cat (13 frames)**: 8-frame full-stride walk/run cycle locked to paw travel, mid-leap/fall poses, and idle sit/curled-rest states.
-  - **Monkey (10 frames)**: Multi-frame walk, leap, and 4-frame hand-over-hand rope climbing with automatic top-of-ledge mantling.
-  - **Mallard Duck (6 frames)**: Full continuous wingbeat cycle with dynamic flap cadence and unclipped webbed-foot/wingtip framing.
-- **Pixel-Authentic 1986 BBC Micro Mode 4 (F12 / G or View Menu)**:
-  - Authentic cyan/yellow BBC Mode 4 sprite-to-playfield scaling, MODE 2 block title screen, top status HUD with interactive **Save**, **Sound**, and **Chambers & Passwords** icons, plus nearest-neighbor rendering and SN76489 3-channel + LFSR noise audio.
-- **PS5 DualSense & Xbox One Bluetooth Controller Support**:
-  - Native GameController + CoreHaptics support (enabled via F8 Control) featuring a zero-waste **Arcane Morph Wheel** (L1/R1 / LB/RB + Left Stick) and instant **Quick Morph** chords (L2/LT + Face Buttons), plus reactive DualSense lightbar feedback.
-- **In-Game 1986 BBC BASIC Manual & Level Hints (F5 / F7 / F9)**:
-  - Browse the original 1986 instructions book (in Hi-Res parchment or authentic BBC Mode 7 Teletext) from F5, warp via all 16 classic room passwords from F7, and toggle word-wrapped chamber hints (F9 / H) in both Hi-Res and BBC Micro modes.
+# How to Play
 
-# Key Features
-- **All 16 Classic Chambers**:
-  - *Balloonacy*, *Dripping Stuff*, *Whip-It*, *Saxophobia*, *Down and Out*, *Gnu Problem*, *Pavlov Was Here*, *Tender Hooks*, *Applesource*, *Hamster Jam*, *Follow-Me*, *Baboonacy*, *See-Sword*, *Duck Egg Blues*, *Fireworks*, and *Time Flies*.
-  - Playable in **Classic Order** or **Authentic Shuffled Quest** (`F9` on Title), or direct **Chamber Select** (View > Chamber Select), with per-room reset (`R`) and word-wrapped Hint Scroll (`F9` / `H`).
-- **48 kHz Stereo Chamber Score**:
-  - Real-time AVAudioEngine pipe-organ and harp/lute music with cathedral reverb and form/item-specific SFX in Hi-Res, switching live to authentic BBC SN76489 synthesis in BBC Micro mode.
-- **Aspect-Preserving BBC Frame Window**:
-  - Resize cleanly down to 640×520 or toggle fullscreen (`F10` / `F`) — the 1024×832 frame locks its aspect ratio and letterboxes in black.
+- **Goal:** Solve each themed chamber to find and activate its **spell fragment**, advancing until all 16 pieces are collected.
+- **Four Forms, 150 Transformations:** You cannot be killed, but you have a limit of **150 transformations** across the entire quest:
+  - **Wizard:** Pick up, carry, and use items found in the caverns (10 animation frames including casting flare and pivot turn).
+  - **Cat:** Leap wide chasms and rocks (13 frames including full stride, leap, sit, and curled rest).
+  - **Monkey:** Climb ropes and trees with automatic ledge mantling (10 frames including 4-frame hand-over-hand climb).
+  - **Duck:** Take flight across open shafts in later chambers (6 continuous wingbeat frames).
+- **The 16 Classic Chambers:** *Balloonacy*, *Dripping Stuff*, *Whip-It*, *Saxophobia*, *Down and Out*, *Gnu Problem*, *Pavlov Was Here*, *Tender Hooks*, *Applesource*, *Hamster Jam*, *Follow-Me*, *Baboonacy*, *See-Sword*, *Duck Egg Blues*, *Fireworks*, and *Time Flies*.
+- **Passwords & Hints:** Press **F7** (or **/**) to view chamber passwords and jump straight to any chamber, **F9** (or **H**) to toggle a helpful chamber hint, or **R** to restart the current room cleanly.
 
-# Controls
-- **Move / Climb**: Arrow Keys or WASD (classic Z / X also supported)
-- **Jump / Fly (Duck)**: Space (or Return while moving)
-- **Pick Up / Use Item**: E or Return (when standing)
-- **Drop Carried Item**: Q or C
-- **Shift Form**: 1 Wizard, 2 Cat, 3 Monkey, 4 Duck (Tab cycles)
-- **Function Keys (F1–F12)**: F1 Play/Resume, F2 Pause, F3/M Mute, F4 Music, F5 Manual, F6 Controls, F7 or / Chambers & Passwords, F8 Keys/Joystick, F9/H Quest Order/Hint, F10/F Fullscreen, F11 Title, F12/G Hi-Res/BBC Micro
-- **Shortcuts**: R Reset Room, Cmd+S Save Checkpoint, Cmd+L Load Checkpoint, Esc Pause / Close Page
-- **Controllers (PS5 DualSense / Xbox Wireless, via F8)**: Hold L1/R1 (LB/RB) + Left Stick for Morph Wheel, or L2 (LT) + Face Buttons for Quick Morph; hold Create/View to Reset Room
+\pagebreak
 
-# Building & Testing
+# The Screen & Function Keys
 
-Everything builds outside iCloud Drive, in `~/Developer/Builds/Imogen` (`IMOGEN_BUILD_DIR` to change it).
+The game fills a fixed **4:3 picture (1024 × 768)** above a strip of twelve red BBC function keys, inside an aspect-locked window that letterboxes cleanly in full screen. In BBC Micro mode, the top status bar also includes clickable **Save**, **Sound**, and **Chambers & Passwords** icons.
 
-```
-./run_tests.sh
-./bundle_app.sh
-open ~/Developer/Builds/Imogen/Imogen.app
-```
+## Function Keys
 
-Make release packages (DMG, zip, checksums in `~/Developer/Builds/Imogen/dist/`):
+| Key | What It Does |
+|---|---|
+| F1 | **PLAY** from the title screen; **RESUME** when paused |
+| F2 | **PAUSE** and resume gameplay |
+| F3 | **SOUND** effects on / off (also **M**) |
+| F4 | **MUSIC** on / off |
+| F5 | **MANUAL:** browse the original 1986 BBC BASIC manual (parchment or Mode 7 Teletext) |
+| F6 | **CONTROLS:** view keyboard and controller bindings |
+| F7 | **CHAMBERS & PASSWORDS:** jump to any unlocked chamber (also **/**) |
+| F8 | **CONTROL:** switch between **KEYS** and **JOYSTICK** (title screen or paused) |
+| F9 | **QUEST ORDER / HINT:** Classic vs Shuffled on title; toggle hint in game (also **H**) |
+| F10 | **FULLSCRN:** toggle full screen (also **F** or **⌃⌘F**) |
+| F11 | **END GAME / TITLE:** end the current run and return to the title screen |
+| F12 | **HI-RES:** switch live between **2027 Hi-Res** and **1986 BBC Micro** modes (also **G**) |
 
-```
-./package_release.sh 2.1
-```
+# Controls & Game Controllers
+
+The keyboard always works. When a DualSense or Xbox controller is connected, press **F8** (on the title screen or while paused) to switch to **JOYSTICK** mode with haptic feedback and reactive light-bar colour cues. If a controller disconnects or runs flat mid-game, **Imogen pauses automatically** — reconnect to resume straight back on controller, or keep playing on keyboard. A non-blocking low-battery banner appears when charge drops to **20% or below**. Extra quest options (**New Quest**, **Restart Room**, **Save/Load Progress**, and **Chamber Select**) live in the macOS **Game** and **View** menus.
+
+| Action | Keyboard | DualSense / Xbox (F8 JOYSTICK) |
+|---|---|---|
+| Move / Climb | Arrows, W A S D, or Z / X | Left stick or D-pad |
+| Jump / Fly (Duck) | Space (or Return while moving) | ✕ / A |
+| Pick Up / Use Item | E or Return (standing) | □ / X |
+| Drop Carried Item | Q or C | ○ / B |
+| Shift Form | 1 Wizard · 2 Cat · 3 Monkey · 4 Duck (Tab cycles) | Hold L1 / R1 (LB / RB) + Stick for **Morph Wheel**, or L2 (LT) + Face Buttons |
+| Restart Room | R | Hold Create / View |
+| Save / Load Progress | ⌘S / ⌘L | — |
+| Pause / Close Page | F2 or Esc | Options / Menu |
+
+# Display, Audio & Saves
+
+- **Display Modes:** Press **F12** (or **⌘G**) at any time to switch between **Hi-Res** and **BBC Micro Mode 4** (authentic cyan/yellow palette, nearest-neighbour sprites, Mode 2 block title screen, and Mode 7 Teletext manual).
+- **Audio:** 48 kHz stereo pipe-organ and harp/lute music with cathedral reverb in Hi-Res, switching live to authentic BBC SN76489 3-channel + LFSR noise audio.
+- **Saves:** Checkpoints save on demand (**⌘S** / **⌘L**) inside your macOS Application Support folder.
+
+# Credits
+
+- **Original game:** *Imogen* (1986) by **Michael St. Aubyn**, published by **Micro Power**.
+- **macOS Edition:** Native Swift, AppKit, Metal, AVFoundation, GameController, and CoreHaptics build with zero external runtime dependencies.
