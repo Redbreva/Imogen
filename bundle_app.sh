@@ -21,7 +21,7 @@ if [[ ! -x "$BIN_PATH" ]]; then
 fi
 
 APP_NAME="Imogen.app"
-VERSION="2.1.0"
+VERSION="2.2.0"
 BUILD_NUM="3"
 
 WORK="$(mktemp -d)"

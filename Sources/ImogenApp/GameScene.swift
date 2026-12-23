@@ -542,7 +542,8 @@ final class GameScene {
             return
         }
         let m = input.menu(dt: dt)
-        if m.pause || m.back || input.consumeControllerPauseEdge() {
+        // The drop-out screen offers Space for the keys
+        if m.pause || m.back || input.consumeControllerPauseEdge() || (controllerSession.pauseBanner == .disconnected && m.confirm) {
             controllerSession.clearPauseBanner()
             isPaused = false
             input.clearGameplayEdges()

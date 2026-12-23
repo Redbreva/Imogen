@@ -1,4 +1,4 @@
-# Imogen (macOS Native Edition) — v2.1
+# Imogen (macOS Native Edition) — v2.2
 
 A standalone, native macOS recreation of Michael St. Aubyn's landmark 1986 BBC Micro / Micro Power puzzle-platformer **Imogen**, built in Swift with **AppKit**, **Metal**, **AVFoundation**, **GameController**, and **CoreHaptics** — zero external dependencies.
 
@@ -26,13 +26,21 @@ A standalone, native macOS recreation of Michael St. Aubyn's landmark 1986 BBC M
 
 | Release | What | Files |
 |---|---|---|
-| **v2.1** | Current version (this code) | `Imogen-v2.1-macOS-arm64.dmg`, `Imogen-v2.1-macOS-arm64.zip` |
-| **v2.0** | Previous release | `Imogen-v2.0-macOS-arm64.dmg`, `Imogen-v2.0-macOS-arm64.zip` |
+| **v2.2** | Controller pause and low-battery warning (this code) | `Imogen-v2.2-macOS-arm64.dmg`, `Imogen-v2.2-macOS-arm64.zip` |
+| **v2.1** | The BBC frame and function-key strip | `Imogen-v2.1-macOS-arm64.dmg`, `Imogen-v2.1-macOS-arm64.zip` |
+| **v2.0** | Earlier release | `Imogen-v2.0-macOS-arm64.dmg`, `Imogen-v2.0-macOS-arm64.zip` |
 | **v1.0** | First release | `Imogen-v1.0-macOS-arm64.dmg`, `Imogen-v1.0-macOS-arm64.zip` |
 
 All are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Imogen.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.1
+## What's New in v2.2
+
+- **Losing the controller pauses the game**, and the pause screen says when it has reconnected. `Space` or `F1` carries on with the keyboard.
+- **Low-battery warning** for the controller.
+- **A clearer pause screen**, showing which controls are chosen and that `F11` ends the game.
+- **App icon** in the same shape as the rest of the series.
+
+## What Was New in v2.1
 
 - **The BBC frame**: a fixed `4:3` picture (`1024 × 768`) over a strip of twelve red BBC function keys (`1024 × 832` window, aspect-locked and letterboxed in black down to `640 × 520`). Side panels, background grid, border rail, and in-game title/pause menus have gone.
 - **Top & bottom HUD bands**: in Hi-Res, `CHAMBER`, `SPELLS`, and `CHANGES` sit along the top black band, with the four form pills (`1`–`4`) and `CARRYING` status along the bottom. BBC Micro Mode 4 keeps the authentic 1986 yellow icon bar along the top and chamber title/hints along the bottom.
@@ -83,7 +91,7 @@ open ~/Developer/Builds/Imogen/Imogen.app
 Make release packages (DMG, zip, checksums in `~/Developer/Builds/Imogen/dist/`):
 
 ```zsh
-./package_release.sh 2.1
+./package_release.sh 2.2
 ```
 
 ## Project Structure

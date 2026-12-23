@@ -1,6 +1,6 @@
 ---
 title: Imogen
-subtitle: macOS Native Edition — Version 2.1
+subtitle: macOS Native Edition — Version 2.2
 cover: ../02_balloonacy_hd.png
 cover_alt: Imogen Chamber 1 Balloonacy in Hi-Res
 palette: 3E2A73 6E56B8 ECE8F8
@@ -61,6 +61,8 @@ The game fills a fixed **4:3 picture (1024 × 768)** above a strip of twelve red
 | F10 | **FULLSCRN:** toggle full screen (also **F** or **⌃⌘F**) |
 | F11 | **END GAME / TITLE:** end the current run and return to the title screen |
 | F12 | **HI-RES:** switch live between **2027 Hi-Res** and **1986 BBC Micro** modes (also **G**) |
+
+\pagebreak
 
 # Controls & Game Controllers
 
