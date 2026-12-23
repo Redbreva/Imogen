@@ -1,6 +1,6 @@
 ---
 title: Imogen
-subtitle: macOS Native Edition — Version 2.2
+subtitle: macOS Native Edition — Version 2.3
 cover: ../02_balloonacy_hd.png
 cover_alt: Imogen Chamber 1 Balloonacy in Hi-Res
 palette: 3E2A73 6E56B8 ECE8F8
@@ -81,7 +81,7 @@ The keyboard always works. When a DualSense or Xbox controller is connected, pre
 
 # Display, Audio & Saves
 
-- **Display Modes:** Press **F12** (or **⌘G**) at any time to switch between **Hi-Res** and **BBC Micro Mode 4** (authentic cyan/yellow palette, nearest-neighbour sprites, Mode 2 block title screen, and Mode 7 Teletext manual).
+- **Display Modes:** Press **F12** (or **⌘G**) at any time to switch between **Hi-Res** and **BBC Micro Mode 4** (authentic cyan/yellow palette, nearest-neighbour sprites, Mode 2 block title screen, and Mode 7 Teletext manual). The first time you play, the game starts in the BBC Micro picture; after that it starts in whichever you used last.
 - **Audio:** 48 kHz stereo pipe-organ and harp/lute music with cathedral reverb in Hi-Res, switching live to authentic BBC SN76489 3-channel + LFSR noise audio.
 - **Saves:** Checkpoints save on demand (**⌘S** / **⌘L**) inside your macOS Application Support folder.
 
