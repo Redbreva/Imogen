@@ -1,3 +1,4 @@
+import BBCFrame
 import Metal
 import MetalKit
 import simd
@@ -78,6 +79,8 @@ final class FrameData {
     var hudXform = SIMD4<Float>(0, 0, 1, 1)
     var arenaNormRect = SIMD4<Float>(0, 0, 1, 1)
     var composite = CompositeUniforms()
+    /// The title page: the picture is blurred a little behind the lettering.
+    var soft = false
     var overlay: [SpriteInstance] = []
     var overlayXform = SIMD4<Float>(0, 0, 1, 1)
     var picturePx = SIMD4<Float>(0, 0, 0, 0)
@@ -96,6 +99,7 @@ final class Renderer {
     private(set) var albedoTexture: MTLTexture!
     private(set) var normalTexture: MTLTexture!
 
+    private lazy var titleBlur = TitleBlur(device: device)
     private var dungeonPSO: MTLRenderPipelineState!
     private var spritePSO: MTLRenderPipelineState!
     private var prefilterPSO: MTLRenderPipelineState!
@@ -229,7 +233,7 @@ final class Renderer {
             ? (x: Int(frame.picturePx.x), y: Int(frame.picturePx.y), w: Int(frame.picturePx.z), h: Int(frame.picturePx.w))
             : (x: 0, y: 0, w: target.width, h: target.height)
         ensureTargets(width: pic.w, height: pic.h)
-        guard let sceneTex else { return }
+        guard var sceneTex else { return }
 
         inflight.wait()
         cb.addCompletedHandler { [inflight] _ in inflight.signal() }
@@ -267,16 +271,19 @@ final class Renderer {
         rp.colorAttachments[0].loadAction = .clear
         rp.colorAttachments[0].storeAction = .store
         rp.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
-        if let enc = cb.makeRenderCommandEncoder(descriptor: rp) {
+        if var enc = cb.makeRenderCommandEncoder(descriptor: rp) {
             enc.setScissorRect(fullScissor)
             enc.setRenderPipelineState(dungeonPSO)
             enc.setFragmentBytes(&du, length: MemoryLayout<DungeonUniforms>.stride, index: 0)
             enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
 
             let isMicro = Int(frame.composite.a.x + 0.5) == 2
-            enc.setRenderPipelineState(spritePSO)
-            enc.setFragmentTexture(albedoTexture, index: 0)
-            enc.setFragmentTexture(normalTexture, index: 1)
+            func sprites() {
+                enc.setRenderPipelineState(spritePSO)
+                enc.setFragmentTexture(albedoTexture, index: 0)
+                enc.setFragmentTexture(normalTexture, index: 1)
+            }
+            sprites()
             enc.setFragmentSamplerState(isMicro ? nearestClamp : mipSampler, index: 0)
             if worldCount > 0 {
                 enc.setScissorRect(arenaScissor)
@@ -285,6 +292,15 @@ final class Renderer {
                 enc.setVertexBytes(&x, length: 16, index: 1)
                 enc.setFragmentBytes(&lu, length: MemoryLayout<LightUniforms>.stride, index: 0)
                 enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: worldCount)
+            }
+            if frame.soft {
+                enc.endEncoding()
+                sceneTex = titleBlur.encode(sceneTex, in: cb)
+                rp.colorAttachments[0].texture = sceneTex
+                rp.colorAttachments[0].loadAction = .load
+                guard let lettering = cb.makeRenderCommandEncoder(descriptor: rp) else { return }
+                enc = lettering
+                sprites()
             }
             if hudCount > 0 {
                 enc.setFragmentSamplerState(isMicro ? nearestClamp : mipSampler, index: 0)

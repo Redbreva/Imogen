@@ -1,4 +1,4 @@
-# Imogen (macOS Native Edition) — v2.3
+# Imogen (macOS Native Edition) — v2.4
 
 A standalone, native macOS recreation of Michael St. Aubyn's landmark 1986 BBC Micro / Micro Power puzzle-platformer **Imogen**, built in Swift with **AppKit**, **Metal**, **AVFoundation**, **GameController**, and **CoreHaptics** — zero external dependencies.
 
@@ -26,7 +26,8 @@ A standalone, native macOS recreation of Michael St. Aubyn's landmark 1986 BBC M
 
 | Release | What | Files |
 |---|---|---|
-| **v2.3** | Remembered display (this code) | `Imogen-v2.3-macOS-arm64.dmg`, `Imogen-v2.3-macOS-arm64.zip` |
+| **v2.4** | New title page (this code) | `Imogen-v2.4-macOS-arm64.dmg`, `Imogen-v2.4-macOS-arm64.zip` |
+| **v2.3** | Remembered display | `Imogen-v2.3-macOS-arm64.dmg`, `Imogen-v2.3-macOS-arm64.zip` |
 | **v2.2** | Controller pause and low-battery warning | `Imogen-v2.2-macOS-arm64.dmg`, `Imogen-v2.2-macOS-arm64.zip` |
 | **v2.1** | The BBC frame and function-key strip | `Imogen-v2.1-macOS-arm64.dmg`, `Imogen-v2.1-macOS-arm64.zip` |
 | **v2.0** | Earlier release | `Imogen-v2.0-macOS-arm64.dmg`, `Imogen-v2.0-macOS-arm64.zip` |
@@ -34,7 +35,12 @@ A standalone, native macOS recreation of Michael St. Aubyn's landmark 1986 BBC M
 
 All are on the [Releases](../../releases) page. The app is ad hoc signed, not notarised: the first time, right-click **Imogen.app** and choose **Open** (or allow it in **System Settings › Privacy & Security**).
 
-## What's New in v2.3
+## What's New in v2.4
+
+- **A new title page**, like the other games in the series: new lettering, how to start, and your progress through the chambers, over a chamber from the game.
+- **A clean start**: the key or button that starts a game is no longer also taken as your first move or shot in it.
+
+## What Was New in v2.3
 
 - **The game remembers your display**: it now starts in the BBC Micro picture the first time (it always started in Hi-Res), then in whichever you last chose with `F12`.
 
@@ -98,7 +104,7 @@ open ~/Developer/Builds/Imogen/Imogen.app
 Make release packages (DMG, zip, checksums in `~/Developer/Builds/Imogen/dist/`):
 
 ```zsh
-./package_release.sh 2.3
+./package_release.sh 2.4
 ```
 
 ## Project Structure

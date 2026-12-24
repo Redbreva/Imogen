@@ -185,7 +185,23 @@ final class InputManager {
         }
     }
 
-    func keyDown(_ code: UInt16, characters: String?, isPlaying: Bool) {
+    /// Space, Return or A has just started the game, and must be let go before it does anything in it.
+    func dropStartKeys() {
+        startKeys = [K.space, K.enter, K.ret]
+        prevPadJump = true
+        startHeld = true
+    }
+
+    private var startKeys: Set<UInt16> = []
+    private var startHeld = false
+    private func padA(_ isPressed: Bool) -> Bool {
+        if !isPressed { startHeld = false }
+        return isPressed && !startHeld
+    }
+
+    func keyDown(_ code: UInt16, characters: String?, isPlaying: Bool, isRepeat: Bool = false) {
+        if isRepeat, startKeys.contains(code) { return }
+        startKeys.remove(code)
         lastDevice = .keyboard
         downKeys.insert(code)
         pressedKeys.insert(code)
@@ -403,7 +419,7 @@ final class InputManager {
             } else {
                 prevPadChordMask = 0
                 if !wheelHeld {
-                    let jumpNow = pad.buttonA.isPressed
+                    let jumpNow = padA(pad.buttonA.isPressed)
                     if jumpNow && !prevPadJump { s.jumpPressed = true }
                     if jumpNow { s.jumpHeld = true }
                     prevPadJump = jumpNow

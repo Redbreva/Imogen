@@ -1,6 +1,6 @@
 ---
 title: Imogen
-subtitle: macOS Native Edition — Version 2.3
+subtitle: macOS Native Edition — Version 2.4
 cover: ../02_balloonacy_hd.png
 cover_alt: Imogen Chamber 1 Balloonacy in Hi-Res
 palette: 3E2A73 6E56B8 ECE8F8

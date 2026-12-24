@@ -1,4 +1,5 @@
 import AppKit
+import BBCFrame
 import CoreGraphics
 import CoreText
 import Foundation
@@ -111,31 +112,8 @@ enum Art {
     }
 
     private static func drawLogo(_ ctx: CGContext) {
-        let title = "IMOGEN"
-        let font = CTFontCreateWithName("Cinzel-Bold" as CFString, 136, nil)
-        let attrs: [NSAttributedString.Key: Any] = [
-            NSAttributedString.Key(kCTFontAttributeName as String): font,
-            NSAttributedString.Key(kCTForegroundColorAttributeName as String): CGColor(red: 0.94, green: 0.86, blue: 0.62, alpha: 1),
-            NSAttributedString.Key(kCTKernAttributeName as String): 18
-        ]
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: title, attributes: attrs))
-        var width: CGFloat = 0
-        width = CTLineGetTypographicBounds(line, nil, nil, nil)
-        let x = (1024 - width) * 0.5
-        ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: 0, height: -5), blur: 18, color: CGColor(red: 0.32, green: 0.88, blue: 1.0, alpha: 0.72))
-        ctx.textPosition = CGPoint(x: x, y: 66)
-        CTLineDraw(line, ctx)
-        ctx.restoreGState()
-
-        // Engraved tarnished silver hairline rule below IMOGEN
-        let cs = CGColorSpaceCreateDeviceRGB()
-        let grad = CGGradient(colorsSpace: cs, colors: [
-            CGColor(red: 0.45, green: 0.72, blue: 0.92, alpha: 0),
-            CGColor(red: 0.85, green: 0.78, blue: 0.56, alpha: 0.92),
-            CGColor(red: 0.45, green: 0.72, blue: 0.92, alpha: 0)
-        ] as CFArray, locations: [0, 0.5, 1])!
-        ctx.clip(to: CGRect(x: 160, y: 40, width: 704, height: 3))
-        ctx.drawLinearGradient(grad, start: CGPoint(x: 160, y: 41), end: CGPoint(x: 864, y: 41), options: [])
+        TitleLogo.draw("IMOGEN", in: ctx, rect: CGRect(x: 0, y: 0, width: 1024, height: 240),
+                       style: TitleLogo.Style(fade: [(0, CGColor(srgbRed: 1, green: 0.98, blue: 0.88, alpha: 1)), (0.45, CGColor(srgbRed: 0.96, green: 0.8, blue: 0.4, alpha: 1)), (1, CGColor(srgbRed: 0.55, green: 0.28, blue: 0.1, alpha: 1))],
+                                              glow: CGColor(srgbRed: 0.32, green: 0.78, blue: 1, alpha: 1), fontName: "Luminari-Regular", spacing: 0.10))
     }
 }

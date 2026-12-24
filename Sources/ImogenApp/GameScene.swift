@@ -232,6 +232,7 @@ final class GameScene {
         duckWingPhase = 0
         showHint = false
         input.clearAll()
+        input.dropStartKeys()
         engine.startNewQuest(shuffled: shuf, startLevel: 1)
     }
 
@@ -861,6 +862,7 @@ final class GameScene {
 
         frame.worldXform = SIMD4(cam.x, cam.y, 2 / viewW, 2 / viewH)
         frame.hudXform = SIMD4(W / 2, H / 2, 2 / W, 2 / H)
+        frame.soft = isTitle && !isMicro
 
         let topY = H - Float(a.maxY)
         frame.arenaNormRect = SIMD4(Float(a.minX) / W, topY / H, Float(a.width) / W, Float(a.height) / H)
@@ -1787,7 +1789,11 @@ final class GameScene {
 
     private func drawTitle(into h: inout SpriteBatch, W: Float, H: Float) {
         let s = H / 768
-        h.rect(x: 0, y: 0, w: W, h: H, color: RGBA(0, 0, 0, activePage == .none ? (isMicro ? 0.55 : 0.48) : 1.0))
+        if activePage != .none {
+            h.rect(x: 0, y: 0, w: W, h: H, color: black)
+        } else if !isMicro {
+            h.rect(x: 0, y: 0, w: W, h: H, color: RGBA(0, 0, 0, TitleBackdrop.linearFade * 0.7))   // the chamber is dark already
+        }
         if isMicro {
             h.rect(x: 0, y: H - 96 * s, w: W, h: 96 * s, color: black)
             h.rect(x: 0, y: 0, w: W, h: 28 * s, color: black)
@@ -1796,66 +1802,43 @@ final class GameScene {
         }
         if activePage != .none { return }
 
-        let ly = H * 0.70
-        let tagY: Float
+        func backed(_ t: String, y: Float, size: Float, style: FontStyle, color c: RGBA, tracking: Float = 1) {
+            let size = size * s, track = isMicro ? 0 : tracking * s
+            TitlePanel.line(into: &h, cx: W / 2, y: y * s, width: h.textWidth(t, size: size, style: style, tracking: track), size: size, scale: s, style: panel)
+            h.text(t, x: W / 2, y: y * s, size: size, style: style, align: .center, color: c, tracking: track)
+        }
+
+        let ly = 560 * s
         if isMicro {
             let y = BBCTitle.yellow, c = BBCTitle.cyan, w = BBCTitle.white
-            let rows = [y, y, y, c, c, c, w, w]
-            let width = min(W * 0.56, 540 * s), maxP = 15 * s
-            let p = min(maxP, width / 47)
-            TitlePanel.bbcTitle("IMOGEN", into: &h, cx: W / 2, cy: ly, width: width, maxPixel: maxP, scale: s)
-            BBCTitle.draw("IMOGEN", into: &h, cx: W / 2, cy: ly, width: width, maxPixel: maxP, rows: rows)
-            tagY = ly - 5.5 * p - 24 * s
+            TitlePanel.bbcTitle("IMOGEN", into: &h, cx: W / 2, cy: ly, width: 620 * s, maxPixel: 13 * s, scale: s)
+            BBCTitle.draw("IMOGEN", into: &h, cx: W / 2, cy: ly, width: 620 * s, maxPixel: 13 * s, rows: [y, y, y, c, c, c, w, w])
         } else {
-            let logoW = min(W * 0.62, 620 * s), logoH = logoW * 240 / 1024
-            TitlePanel.box(into: &h, x: W / 2 - logoW * 0.5 - 16 * s, y: ly - logoH * 0.5 - 8 * s, w: logoW + 32 * s, h: logoH + 16 * s,
-                           scale: s, style: .init(fill: cardBg))
-            h.sprite("dot", x: W / 2, y: ly, w: logoW * 1.1, h: logoH * 1.3, color: glow(gold, 0.20))
+            let logoW = 620 * s, logoH = logoW * 240 / 1024
+            h.sprite("dot", x: W / 2, y: ly, w: logoW * 1.3, h: logoH * 1.6, color: glow(gold, 0.20))
             h.sprite("logo", x: W / 2, y: ly, w: logoW, h: logoH)
-            tagY = ly - logoH * 0.5 - 24 * s
         }
+        backed("CHANGE SHAPE.  SOLVE THE CHAMBER.", y: 466, size: 17, style: bodyStyle,
+               color: isMicro ? BBCTitle.cyan : color(0.84, 0.90, 0.98), tracking: 2)
 
-        let tag = "1986 BBC MICRO CLASSIC  ·  16 PUZZLE CHAMBERS"
-        TitlePanel.line(into: &h, cx: W / 2, y: tagY, width: h.textWidth(tag, size: 15 * s, style: bodyStyle, tracking: 2.5 * s), size: 15 * s, scale: s, style: panel)
-        h.text(tag, x: W / 2, y: tagY, size: 15 * s, style: bodyStyle, align: .center,
-               color: isMicro ? BBCTitle.yellow : color(0.84, 0.90, 0.98), tracking: 2.5 * s)
+        let bright = Int(time * 2) % 2 == 0
+        let yellow = isMicro ? BBCTitle.yellow : gold
+        backed("PRESS SPACE OR F1 TO PLAY", y: 253, size: 22, style: headStyle, color: bright ? yellow : yellow * 0.55, tracking: 2)
 
-        // Showcase all 4 forms
-        let castY = H * 0.47
-        TitlePanel.box(into: &h, x: W / 2 - 240 * s, y: castY - 48 * s, w: 480 * s, h: 100 * s, scale: s, style: panel)
-        let castSprites: [(String, String, Float, Float, Float)] = isMicro
-            ? [("bbc_wizard_idle", "WIZARD", -165 * s, 44 * s, 60 * s),
-               ("bbc_cat_idle", "CAT", -55 * s, 52 * s, 38 * s),
-               ("bbc_monkey_idle", "MONKEY", 55 * s, 44 * s, 46 * s),
-               ("bbc_duck_fly0", "DUCK", 165 * s, 44 * s, 42 * s)]
-            : [("wizardIdle", "WIZARD", -165 * s, 64 * s, 66 * s),
-               ("catIdle", "CAT", -55 * s, 56 * s, 38 * s),
-               ("monkeyIdle", "MONKEY", 55 * s, 58 * s, 44 * s),
-               ("duckFly0", "DUCK", 165 * s, 54 * s, 50 * s)]
-        for (spr, label, dx, sw, sh) in castSprites {
-            h.sprite(spr, x: W / 2 + dx, y: castY + 10 * s, w: sw, h: sh)
-            h.text(label, x: W / 2 + dx, y: castY - 34 * s, size: 11.5 * s, style: bodyStyle, align: .center,
-                   color: isMicro ? BBCTitle.cyan : color(0.84, 0.90, 0.98))
+        // There is no score in Imogen: how far the quest has got stands in for the score table.
+        let cleared = engine.progress.data.clearedLevels
+        let rows = [("CHAMBERS CLEARED", "\(cleared.count) OF 16"),
+                    ("FURTHEST CHAMBER", cleared.max().map { "\($0)" } ?? "NONE YET"),
+                    ("CHAMBER ORDER, F9", startShuffled ? "SHUFFLED" : "CLASSIC")]
+        let first: Float = 176, label = isMicro ? BBCTitle.cyan : cyan
+        TitlePanel.rows(into: &h, cx: W / 2, first: first * s, last: (first - 50) * s, width: 430 * s, scale: s, style: panel)
+        for (i, row) in rows.enumerated() {
+            let y = (first - Float(i) * 25) * s
+            h.text(row.0, x: W / 2 - 195 * s, y: y, size: 17 * s, style: bodyStyle, color: label)
+            h.text(row.1, x: W / 2 + 195 * s, y: y, size: 17 * s, style: bodyStyle, align: .right, color: isMicro ? BBCTitle.white : color(0.95, 0.97, 1.0))
         }
-
-        let blink: Float = Int(time * 2) % 2 == 0 ? 1 : 0.55
-        let press = "PRESS SPACE OR F1 TO PLAY"
-        let pressY = H * 0.30
-        TitlePanel.line(into: &h, cx: W / 2, y: pressY, width: h.textWidth(press, size: 24 * s, style: headStyle, tracking: 3 * s), size: 24 * s, scale: s, style: panel)
-        h.glowText(press, x: W / 2, y: pressY, size: 24 * s, style: headStyle, color: gold * blink,
-                   glowStrength: isMicro ? 0 : 0.3, tracking: 3 * s)
-
-        let cleared = engine.progress.data.clearedLevels.count
-        let questLine = "QUEST: \(startShuffled ? "SHUFFLED" : "CLASSIC ORDER") (F9)   ·   CLEARED: \(cleared) / 16"
-        let questY = H * 0.21
-        TitlePanel.line(into: &h, cx: W / 2, y: questY, width: h.textWidth(questLine, size: 14 * s, style: bodyStyle, tracking: 1.5 * s), size: 14 * s, scale: s, style: panel)
-        h.text(questLine, x: W / 2, y: questY, size: 14 * s, style: bodyStyle, align: .center,
-               color: cyan, tracking: 1.5 * s)
-
-        let hint = "F5 MANUAL   ·   F6 CONTROLS   ·   F7 CHAMBERS & PASSWORDS"
-        let hintY = H * 0.11
-        TitlePanel.line(into: &h, cx: W / 2, y: hintY, width: h.textWidth(hint, size: 14 * s, style: bodyStyle, tracking: 1 * s), size: 14 * s, scale: s, style: panel)
-        h.text(hint, x: W / 2, y: hintY, size: 14 * s, style: bodyStyle, align: .center, color: grey, tracking: 1 * s)
+        backed("F5 MANUAL   ·   F6 CONTROLS   ·   F7 CHAMBERS & PASSWORDS", y: 58, size: 13, style: bodyStyle,
+               color: isMicro ? BBCTitle.white : color(0.86, 0.88, 0.94))
     }
 
     private func drawControlsPage(into h: inout SpriteBatch, W: Float, H: Float) {
