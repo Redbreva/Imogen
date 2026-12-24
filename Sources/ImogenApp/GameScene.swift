@@ -1401,12 +1401,8 @@ final class GameScene {
     private var headStyle: FontStyle { isMicro ? .mono : .display }
     private var bodyStyle: FontStyle { isMicro ? .mono : .body }
     private var cardBg: RGBA { isMicro ? black : RGBA(0.02, 0.03, 0.06, 0.90) }
-    private var panelBg: RGBA { isMicro ? black : RGBA(0, 0, 0, 0.74) }
+    private var panel: TitlePanel.Style { .standard(bbc: isMicro) }
     private var pageBg: RGBA { isMicro ? black : color(0.02, 0.016, 0.03) }
-
-    private func backing(_ h: inout SpriteBatch, cx: Float, y: Float, w: Float, size: Float, s: Float) {
-        h.rect(x: cx - w / 2 - 14 * s, y: y - 0.45 * size - 4 * s, w: w + 28 * s, h: size * 1.45 + 8 * s, color: panelBg)
-    }
 
     private func drawHiResBands(into h: inout SpriteBatch, W: Float, H: Float, s: Float, titleMode: Bool = false) {
         let topBand: Float = 48 * s, bottomBand: Float = 44 * s
@@ -1807,25 +1803,26 @@ final class GameScene {
             let rows = [y, y, y, c, c, c, w, w]
             let width = min(W * 0.56, 540 * s), maxP = 15 * s
             let p = min(maxP, width / 47)
-            h.rect(x: W / 2 - 47 * p / 2 - 16 * s, y: ly - 5.5 * p, w: 47 * p + 32 * s, h: 11 * p, color: black)
+            TitlePanel.bbcTitle("IMOGEN", into: &h, cx: W / 2, cy: ly, width: width, maxPixel: maxP, scale: s)
             BBCTitle.draw("IMOGEN", into: &h, cx: W / 2, cy: ly, width: width, maxPixel: maxP, rows: rows)
             tagY = ly - 5.5 * p - 24 * s
         } else {
             let logoW = min(W * 0.62, 620 * s), logoH = logoW * 240 / 1024
-            h.rect(x: W / 2 - logoW * 0.5 - 16 * s, y: ly - logoH * 0.5 - 8 * s, w: logoW + 32 * s, h: logoH + 16 * s, color: cardBg)
+            TitlePanel.box(into: &h, x: W / 2 - logoW * 0.5 - 16 * s, y: ly - logoH * 0.5 - 8 * s, w: logoW + 32 * s, h: logoH + 16 * s,
+                           scale: s, style: .init(fill: cardBg))
             h.sprite("dot", x: W / 2, y: ly, w: logoW * 1.1, h: logoH * 1.3, color: glow(gold, 0.20))
             h.sprite("logo", x: W / 2, y: ly, w: logoW, h: logoH)
             tagY = ly - logoH * 0.5 - 24 * s
         }
 
         let tag = "1986 BBC MICRO CLASSIC  ·  16 PUZZLE CHAMBERS"
-        backing(&h, cx: W / 2, y: tagY, w: h.textWidth(tag, size: 15 * s, style: bodyStyle, tracking: 2.5 * s), size: 15 * s, s: s)
+        TitlePanel.line(into: &h, cx: W / 2, y: tagY, width: h.textWidth(tag, size: 15 * s, style: bodyStyle, tracking: 2.5 * s), size: 15 * s, scale: s, style: panel)
         h.text(tag, x: W / 2, y: tagY, size: 15 * s, style: bodyStyle, align: .center,
                color: isMicro ? BBCTitle.yellow : color(0.84, 0.90, 0.98), tracking: 2.5 * s)
 
         // Showcase all 4 forms
         let castY = H * 0.47
-        h.rect(x: W / 2 - 240 * s, y: castY - 48 * s, w: 480 * s, h: 100 * s, color: panelBg)
+        TitlePanel.box(into: &h, x: W / 2 - 240 * s, y: castY - 48 * s, w: 480 * s, h: 100 * s, scale: s, style: panel)
         let castSprites: [(String, String, Float, Float, Float)] = isMicro
             ? [("bbc_wizard_idle", "WIZARD", -165 * s, 44 * s, 60 * s),
                ("bbc_cat_idle", "CAT", -55 * s, 52 * s, 38 * s),
@@ -1844,20 +1841,20 @@ final class GameScene {
         let blink: Float = Int(time * 2) % 2 == 0 ? 1 : 0.55
         let press = "PRESS SPACE OR F1 TO PLAY"
         let pressY = H * 0.30
-        backing(&h, cx: W / 2, y: pressY, w: h.textWidth(press, size: 24 * s, style: headStyle, tracking: 3 * s), size: 24 * s, s: s)
+        TitlePanel.line(into: &h, cx: W / 2, y: pressY, width: h.textWidth(press, size: 24 * s, style: headStyle, tracking: 3 * s), size: 24 * s, scale: s, style: panel)
         h.glowText(press, x: W / 2, y: pressY, size: 24 * s, style: headStyle, color: gold * blink,
                    glowStrength: isMicro ? 0 : 0.3, tracking: 3 * s)
 
         let cleared = engine.progress.data.clearedLevels.count
         let questLine = "QUEST: \(startShuffled ? "SHUFFLED" : "CLASSIC ORDER") (F9)   ·   CLEARED: \(cleared) / 16"
         let questY = H * 0.21
-        backing(&h, cx: W / 2, y: questY, w: h.textWidth(questLine, size: 14 * s, style: bodyStyle, tracking: 1.5 * s), size: 14 * s, s: s)
+        TitlePanel.line(into: &h, cx: W / 2, y: questY, width: h.textWidth(questLine, size: 14 * s, style: bodyStyle, tracking: 1.5 * s), size: 14 * s, scale: s, style: panel)
         h.text(questLine, x: W / 2, y: questY, size: 14 * s, style: bodyStyle, align: .center,
                color: cyan, tracking: 1.5 * s)
 
         let hint = "F5 MANUAL   ·   F6 CONTROLS   ·   F7 CHAMBERS & PASSWORDS"
         let hintY = H * 0.11
-        backing(&h, cx: W / 2, y: hintY, w: h.textWidth(hint, size: 14 * s, style: bodyStyle, tracking: 1 * s), size: 14 * s, s: s)
+        TitlePanel.line(into: &h, cx: W / 2, y: hintY, width: h.textWidth(hint, size: 14 * s, style: bodyStyle, tracking: 1 * s), size: 14 * s, scale: s, style: panel)
         h.text(hint, x: W / 2, y: hintY, size: 14 * s, style: bodyStyle, align: .center, color: grey, tracking: 1 * s)
     }
 
