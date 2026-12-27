@@ -107,6 +107,11 @@ Make release packages (DMG, zip, checksums in `~/Developer/Builds/Imogen/dist/`)
 ./package_release.sh 2.4
 ```
 
+### In a browser
+
+`Web` builds the same game for a web browser, from the same source: see [Web/README.md](Web/README.md). It is not part of the
+Mac downloads, and the Mac app doesn't need it.
+
 ## Project Structure
 
 | Path | What |
@@ -117,4 +122,5 @@ Make release packages (DMG, zip, checksums in `~/Developer/Builds/Imogen/dist/`)
 | `reference/` | The 1986 instructions in BBC BASIC, and the art sources and scripts behind the sprites |
 | `assets/` | The app icon |
 | `docs/` | The gallery pictures, and `guide/` (the user guide's source) |
+| `Web/` | The browser version: its own shaders and settings; the rest is shared, in BBCGameKit |
 | `bundle_app.sh`, `run_tests.sh`, `package_release.sh` | Build the app, run the tests, make the release downloads |
